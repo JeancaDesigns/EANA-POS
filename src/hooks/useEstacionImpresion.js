@@ -9,8 +9,10 @@ import { comanda } from '../utils/tickets'
 // segundos (el pedido llega fila por fila) y recuerda lo ya impreso para no repetir al recargar.
 
 const KEY_IMPRESOS = 'pos-comandas-impresas'
-const AGRUPAR_MS = 2500
-const ENTRE_IMPRESIONES_MS = 1500
+// Las líneas de un pedido se guardan juntas y llegan casi a la vez: 700 ms alcanza para reunirlas
+// (antes 2,5 s, que se sentían en cada comanda)
+const AGRUPAR_MS = 700
+const ENTRE_IMPRESIONES_MS = 400
 
 function leerImpresos() {
   try { return new Set(JSON.parse(localStorage.getItem(KEY_IMPRESOS) || '[]')) } catch { return new Set() }

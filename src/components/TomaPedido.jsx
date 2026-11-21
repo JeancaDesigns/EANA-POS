@@ -87,10 +87,18 @@ export default function TomaPedido({ table, onClose, onConfirmed }) {
     const scheduledFor = horaProgramadaISO(scheduled)
 
     if (isOnline) {
-      // Sin caja abierta no se toman pedidos. Sin internet no se puede revisar: el pedido entra a la cola
-      const { count: cajas, error: cajaError } = await supabase.from('cash_registers')
-        .select('id', { count: 'exact', head: true })
-        .eq('restaurant_id', user.restaurant_id).eq('status', 'open')
+      // Las dos revisiones van a la vez (antes una detrás de otra): la comanda sale antes
+      const [revCaja, revMesa] = await Promise.all([
+        // Sin caja abierta no se toman pedidos. Sin internet no se puede revisar: el pedido entra a la cola
+        supabase.from('cash_registers')
+          .select('id', { count: 'exact', head: true })
+          .eq('restaurant_id', user.restaurant_id).eq('status', 'open'),
+        table.is_delivery ? Promise.resolve({ count: 0 }) : supabase.from('orders')
+          .select('id', { count: 'exact', head: true })
+          .eq('table_id', table.id)
+          .in('status', ACTIVE_ORDER_STATUSES),
+      ])
+      const { count: cajas, error: cajaError } = revCaja
       if (!cajaError && cajas === 0) {
         avisar('La caja está cerrada. Ábrela en Caja antes de tomar pedidos: los productos quedan guardados.', { titulo: 'Caja cerrada' })
         return
@@ -99,10 +107,7 @@ export default function TomaPedido({ table, onClose, onConfirmed }) {
       // Otro mesero pudo abrir esta mesa mientras tanto: no crear un segundo pedido oculto.
       // El carrito queda guardado y aparece como adición al abrir la mesa de nuevo.
       if (!table.is_delivery) {
-        const { count } = await supabase.from('orders')
-          .select('id', { count: 'exact', head: true })
-          .eq('table_id', table.id)
-          .in('status', ACTIVE_ORDER_STATUSES)
+        const { count } = revMesa
         if (count > 0) {
           avisar('Esta mesa ya tiene un pedido abierto. Vuelve a abrirla: tus productos quedan listos para agregar.')
           onClose()
@@ -156,8 +161,9 @@ export default function TomaPedido({ table, onClose, onConfirmed }) {
         return
       }
 
-      await supabase.from('tables').update({ status: 'occupied' }).eq('id', table.id)
+      // La comanda sale apenas el pedido quedó guardado; marcar la mesa ocupada va en paralelo
       ofrecerComanda({ ...order, table })
+      await supabase.from('tables').update({ status: 'occupied' }).eq('id', table.id)
       sessionStorage.removeItem(`cart-mesa-${table.id}`)
       setItems([])
       onConfirmed(order)
