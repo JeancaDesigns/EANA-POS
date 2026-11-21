@@ -9,6 +9,7 @@ import { liberarMesaSiQuedaVacia, TIPOS_MESA, tipoMesa } from '../../utils/mesas
 import { avisar, confirmar } from '../../utils/dialogo'
 import { useRecarga } from '../../hooks/useRecarga'
 import { etiquetaPedido } from '../../utils/pedidoWeb'
+import { nombreVariante } from '../../utils/precio'
 
 
 export default function TicketsPanel() {
@@ -236,7 +237,7 @@ export default function TicketsPanel() {
                       <div key={item.id} className="text-sm flex justify-between gap-3">
                         <div>
                           <p className="font-bold">{item.quantity}× {item.products?.name}</p>
-                          {item.variant && <p className="text-xs text-[#555]">{item.variant}</p>}
+                          {nombreVariante(item.variant) && <p className="text-xs text-[#555]">{nombreVariante(item.variant)}</p>}
                           {item.note && <p className="text-xs text-[#555]">Nota: {item.note}</p>}
                         </div>
                         <span className="font-mono font-semibold">{money(netTotal)}</span>

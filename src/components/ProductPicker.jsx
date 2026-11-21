@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react'
 import { Search, Plus, X } from 'lucide-react'
+import { precioBase } from '../utils/precio'
 
 const money = n => `$${Number(n || 0).toLocaleString('es-CO')}`
 
@@ -132,9 +133,10 @@ export function VariantSheet({ product, onPick, onClose }) {
             <button
               key={v}
               onClick={() => onPick(v)}
-              className="h-14 px-3 rounded-xl border border-zinc-200 bg-surface text-sm font-bold text-zinc-800 hover:border-[var(--brand)] hover:bg-[var(--brand-light)] transition-colors"
+              className="min-h-14 py-2 px-3 rounded-xl border border-zinc-200 bg-surface text-sm font-bold text-zinc-800 hover:border-[var(--brand)] hover:bg-[var(--brand-light)] transition-colors"
             >
-              {v}
+              <span className="block">{v.replace(/\s*\(\+\s*\$?[\d.,]+\)\s*$/, '')}</span>
+              <span className="block font-mono text-xs font-semibold text-zinc-500 tabular">{money(precioBase(product, v))}</span>
             </button>
           ))}
         </div>

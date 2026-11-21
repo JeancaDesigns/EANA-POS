@@ -1,5 +1,6 @@
 import { db } from './localDB'
 import { newId } from '../utils/uuid'
+import { precioBase } from '../utils/precio'
 
 // Editar un pedido ya enviado sin conexión. Dos casos:
 // - El pedido se creó sin internet y aún no subió (está en pendingOrders): se cambia ahí mismo.
@@ -42,7 +43,7 @@ export async function agregarItemsOffline(order, lineas) {
     status: n.status,
     kitchen_only: false,
     product_name: n.product.name,
-    product_price: n.product.price,
+    product_price: precioBase(n.product, n.variant),
     product_category_id: n.product.category_id,
     product_variants: n.product.variants,
   })))

@@ -6,7 +6,7 @@ import { useOnlineStatus } from '../hooks/useOnlineStatus'
 import { supabase } from '../supabaseClient'
 import { useAuthStore, restauranteTicket } from '../store/authStore'
 import { useCartPersistence } from '../hooks/useCartPersistence'
-import { precioUnitario } from '../utils/precio'
+import { precioUnitario, precioBase, nombreVariante } from '../utils/precio'
 import ProductPicker, { VariantSheet } from './ProductPicker'
 import { liberarMesaSiQuedaVacia, tipoMesa, nombreMesa } from '../utils/mesas'
 import { horaProgramadaISO } from '../utils/hora'
@@ -63,7 +63,7 @@ export default function PedidoActivo({ table, orderId = null, onClose }) {
   // Pagar por producto: lo ya pagado en caja no se puede quitar y no cuenta en lo que falta
   const yaPagado = pendienteDePago({ items: activeItems }).yaPagado || 0
   const total = activeItems.reduce((sum, i) => sum + precioUnitario(i) * i.quantity, 0) - yaPagado
-  const newTotal = newItems.reduce((sum, i) => sum + i.product.price * i.quantity, 0)
+  const newTotal = newItems.reduce((sum, i) => sum + precioBase(i.product, i.variant) * i.quantity, 0)
   const newCount = newItems.reduce((s, i) => s + i.quantity, 0)
   // Si mientras tanto alguien cambió la línea, el ajuste nunca la deja bajo lo pagado ni en negativo
   const listaAjustes = activeItems.filter(i => ajustes[i.id])
@@ -199,7 +199,7 @@ export default function PedidoActivo({ table, orderId = null, onClose }) {
   // de ADICIÓN y la estación de impresión las vean) y unidades de menos (sin imprimir nada).
   async function confirmarCambios() {
     if (!hayCambios || !order) return
-    const nombre = i => `${i.product?.name}${i.variant ? ` (${i.variant})` : ''}`
+    const nombre = i => `${i.product?.name}${nombreVariante(i.variant) ? ` (${nombreVariante(i.variant)})` : ''}`
     const agregar = [
       ...listaAjustes.filter(a => a.delta > 0).map(a => ({ product: a.item.product, quantity: a.delta, note: a.item.note, variant: a.item.variant })),
       ...newItems,
@@ -318,7 +318,7 @@ export default function PedidoActivo({ table, orderId = null, onClose }) {
                         <div className="flex-1 min-w-0">
                           <p className="text-sm font-bold text-zinc-900">{item.product?.name}</p>
                           <p className="text-xs mt-0.5">
-                            {item.variant && <span className="font-semibold text-[var(--brand-text)]">{item.variant} · </span>}
+                            {nombreVariante(item.variant) && <span className="font-semibold text-[var(--brand-text)]">{nombreVariante(item.variant)} · </span>}
                             <span className={`font-semibold ${st.cls}`}>{st.text}</span>
                             {item.paid_qty > 0 && <span className="font-semibold text-green-700"> · {item.paid_qty} pagado{item.paid_qty > 1 ? 's' : ''}</span>}
                           </p>
@@ -380,9 +380,9 @@ export default function PedidoActivo({ table, orderId = null, onClose }) {
                     <div className="flex items-start gap-3">
                       <div className="flex-1 min-w-0">
                         <p className="text-sm font-bold text-zinc-900">{i.product.name}</p>
-                        {i.variant && <p className="text-xs font-semibold text-[var(--brand-text)]">{i.variant}</p>}
+                        {nombreVariante(i.variant) && <p className="text-xs font-semibold text-[var(--brand-text)]">{nombreVariante(i.variant)}</p>}
                       </div>
-                      <span className="font-mono text-sm font-semibold text-zinc-900 tabular">{money(i.product.price * i.quantity)}</span>
+                      <span className="font-mono text-sm font-semibold text-zinc-900 tabular">{money(precioBase(i.product, i.variant) * i.quantity)}</span>
                     </div>
                     <div className="flex items-center justify-between gap-2">
                       <div className="flex items-center rounded-lg border border-zinc-200 bg-surface">

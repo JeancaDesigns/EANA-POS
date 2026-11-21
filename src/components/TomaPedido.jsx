@@ -13,6 +13,7 @@ import { usaCocina } from '../utils/cocina'
 import { ACTIVE_ORDER_STATUSES, tipoMesa, pideNombre, nombreMesa } from '../utils/mesas'
 import { avisar } from '../utils/dialogo'
 import { ofrecerImpresion } from '../utils/imprimir'
+import { precioBase, nombreVariante } from '../utils/precio'
 import { comanda } from '../utils/tickets'
 
 const money = n => `$${Number(n || 0).toLocaleString('es-CO')}`
@@ -61,7 +62,7 @@ export default function TomaPedido({ table, onClose, onConfirmed }) {
   }
 
   const qtyOfProduct = productId => items.filter(i => i.product.id === productId).reduce((s, i) => s + i.quantity, 0)
-  const total = items.reduce((sum, i) => sum + i.product.price * i.quantity, 0)
+  const total = items.reduce((sum, i) => sum + precioBase(i.product, i.variant) * i.quantity, 0)
   const count = items.reduce((s, i) => s + i.quantity, 0)
 
   async function handleConfirm() {
@@ -278,10 +279,10 @@ export default function TomaPedido({ table, onClose, onConfirmed }) {
                   <div className="flex items-start gap-3">
                     <div className="flex-1 min-w-0">
                       <p className="text-sm font-bold text-zinc-900">{i.product.name}</p>
-                      {i.variant && <p className="text-xs font-semibold text-[var(--brand-text)]">{i.variant}</p>}
-                      <p className="font-mono text-xs text-zinc-500 tabular mt-0.5">{money(i.product.price)} c/u</p>
+                      {nombreVariante(i.variant) && <p className="text-xs font-semibold text-[var(--brand-text)]">{nombreVariante(i.variant)}</p>}
+                      <p className="font-mono text-xs text-zinc-500 tabular mt-0.5">{money(precioBase(i.product, i.variant))} c/u</p>
                     </div>
-                    <span className="font-mono text-sm font-semibold text-zinc-900 tabular">{money(i.product.price * i.quantity)}</span>
+                    <span className="font-mono text-sm font-semibold text-zinc-900 tabular">{money(precioBase(i.product, i.variant) * i.quantity)}</span>
                   </div>
                   <div className="flex items-center justify-between gap-2">
                     <div className="flex items-center rounded-lg border border-zinc-200 bg-surface">
