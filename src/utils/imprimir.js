@@ -7,6 +7,7 @@
 
 import { confirmar } from './dialogo'
 import { logoTermico } from './logoTermico'
+import { dibujarZona } from './dibujoRapido'
 
 const KEY = 'pos-impresion'
 // Todo apagado por defecto: mientras un equipo no tenga impresora no aparece ninguna pregunta.
@@ -124,7 +125,7 @@ async function imprimirSunmi(zona, papel) {
   if (!nativo) return false
   try {
     const puntos = nativo.ancho() || (papel === 58 ? 384 : 576)
-    const { default: html2canvas } = await import('html2canvas-pro')
+    const html2canvas = (...a) => import('html2canvas-pro').then(m => m.default(...a))
     // La zona está oculta fuera de la impresión: se muestra fuera de la pantalla mientras se dibuja.
     // La Sunmi imprime todo el ancho (72 mm en 80, 48 mm en 58): se deja 1 mm de aire a cada lado.
     const margen = 8
@@ -133,7 +134,9 @@ async function imprimirSunmi(zona, papel) {
     let lienzo
     try {
       await document.fonts?.ready
-      lienzo = await html2canvas(zona, {
+      // Rápido: se pinta lo que el navegador ya acomodó. Si algo falla, html2canvas como antes.
+      try { lienzo = dibujarZona(zona, puntos - 2 * margen) } catch (e) { console.warn('Dibujo rápido', e) }
+      if (!lienzo) lienzo = await html2canvas(zona, {
         scale: (puntos - 2 * margen) / zona.offsetWidth,
         backgroundColor: '#ffffff',
         logging: false,
