@@ -22,3 +22,23 @@ export function nombreVariante(variant) {
   const t = String(variant || '').replace(/\s*\(\+\s*\$?\s*[\d.,]+\)\s*$/, '').trim()
   return /^normal$/i.test(t) ? '' : t
 }
+
+// Junta las líneas iguales de un pedido (mismo producto, opción, nota, precio y estado) para
+// mostrarlas como una sola: "2 Águila + 2 Águila + 2 Águila" → "6 Águila". En la base de datos
+// siguen siendo líneas separadas (cada adición es una línea); esto es solo para leerlas.
+export function agruparLineas(items, { conEstado = true } = {}) {
+  const grupos = new Map()
+  for (const i of items) {
+    const clave = [i.product_id ?? i.product?.id, i.variant || '', (i.note || '').trim(), precioUnitario(i), conEstado ? i.status : '', i.discount_type || '', Number(i.discount_value || 0)].join('|')
+    const g = grupos.get(clave)
+    if (g) g.items.push(i)
+    else grupos.set(clave, { clave, items: [i] })
+  }
+  return [...grupos.values()].map(g => ({
+    ...g.items[0],
+    clave: g.clave,
+    items: g.items,
+    quantity: g.items.reduce((s, i) => s + Number(i.quantity || 0), 0),
+    paid_qty: g.items.reduce((s, i) => s + Number(i.paid_qty || 0), 0),
+  }))
+}
