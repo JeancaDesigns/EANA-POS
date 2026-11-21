@@ -1,5 +1,6 @@
 import { precioUnitario } from './precio'
 import { calcDiscount, orderTotal, propinaSugerida, PORCENTAJE_PROPINA } from './totales'
+import { nombreVariante } from './precio'
 
 // Plantillas de lo que se imprime (HTML para #zona-impresion, estilos en index.css).
 // Los totales salen de las mismas funciones que usa Caja, para que el papel diga lo mismo.
@@ -87,7 +88,7 @@ function detalleCuenta(order, deliveryFee, { conPropinaSugerida = false } = {}) 
     const bruto = precioUnitario(i) * Number(i.quantity)
     const desc = calcDiscount(bruto, i.discount_type, i.discount_value)
     subtotal += bruto - desc
-    html += linea(`${i.quantity} × ${nombreItem(i)}${i.variant ? ` (${esc(i.variant)})` : ''}`, money(bruto))
+    html += linea(`${i.quantity} × ${nombreItem(i)}${nombreVariante(i.variant) ? ` (${esc(nombreVariante(i.variant))})` : ''}`, money(bruto))
     if (desc > 0) html += linea('&nbsp;&nbsp;Descuento', `−${money(desc)}`, 't-pequeno')
   }
   const esDomicilio = order.delivery_type === 'delivery' && order.table?.is_delivery
@@ -175,7 +176,7 @@ export function comanda({ order, items, titulo = 'COMANDA', fecha = new Date() }
   const lineas = (items || itemsDe(order)).filter(i => i.status !== 'cancelled')
   const cuerpo = lineas.map(i => `<div class="t-comanda-item">
       <span class="t-cant">${esc(i.quantity)}</span>
-      <span>${nombreItem(i)}${i.variant ? `<br><span class="t-variante">${esc(i.variant)}</span>` : ''}${i.status === 'done' ? ' <span class="t-pequeno">(listo)</span>' : ''}</span>
+      <span>${nombreItem(i)}${nombreVariante(i.variant) ? `<br><span class="t-variante">${esc(nombreVariante(i.variant))}</span>` : ''}${i.status === 'done' ? ' <span class="t-pequeno">(listo)</span>' : ''}</span>
     </div>${i.note ? `<div class="t-nota">» ${esc(i.note)}</div>` : ''}`).join('')
 
   // En pedidos web el número ya va en "Web #058"

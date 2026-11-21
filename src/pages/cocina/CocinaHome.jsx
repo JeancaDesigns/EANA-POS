@@ -14,6 +14,7 @@ import { comanda } from '../../utils/tickets'
 import { esWeb, etiquetaPedido } from '../../utils/pedidoWeb'
 import { pideNombre, nombreMesa, tipoMesa } from '../../utils/mesas'
 import EtiquetaPrioridad from '../../components/EtiquetaPrioridad'
+import { nombreVariante } from '../../utils/precio'
 
 // Los cancelados se muestran a cocina solo durante 12 h (o hasta que los descarte)
 const CANCELLED_VISIBLE_MS = 12 * 60 * 60 * 1000
@@ -139,7 +140,7 @@ function ComandaCard({ order, onClick }) {
             {items.slice(0, 5).map(item => (
               <li key={item.id} className={`flex gap-2 text-[15px] leading-snug ${item.status === 'done' ? 'text-zinc-400 line-through' : 'text-zinc-800 font-semibold'}`}>
                 <span className="font-mono w-6 shrink-0">{item.quantity}×</span>
-                <span className="min-w-0">{item.product.name}{item.variant ? <span className="text-[var(--brand-text)]"> · {item.variant}</span> : null}</span>
+                <span className="min-w-0">{item.product.name}{nombreVariante(item.variant) ? <span className="text-[var(--brand-text)]"> · {nombreVariante(item.variant)}</span> : null}</span>
               </li>
             ))}
             {items.length > 5 && (
@@ -640,8 +641,8 @@ export default function CocinaHome() {
                           <p className={`text-xl leading-snug font-bold ${isCancelledItem ? 'text-red-600 line-through' : isDone ? 'text-zinc-400 line-through' : 'text-zinc-900'}`}>
                             {item.product.name}
                           </p>
-                          {item.variant && (
-                            <p className="text-base font-bold text-[var(--brand-text)] mt-0.5">{item.variant}</p>
+                          {nombreVariante(item.variant) && (
+                            <p className="text-base font-bold text-[var(--brand-text)] mt-0.5">{nombreVariante(item.variant)}</p>
                           )}
                           {item.note && (
                             <p className="text-base text-orange-700 mt-0.5">Nota: {item.note}</p>
