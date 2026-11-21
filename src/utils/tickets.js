@@ -1,4 +1,4 @@
-import { precioUnitario } from './precio'
+import { precioUnitario, agruparLineas } from './precio'
 import { calcDiscount, orderTotal, propinaSugerida, PORCENTAJE_PROPINA } from './totales'
 import { nombreVariante } from './precio'
 
@@ -84,9 +84,10 @@ const nombreItem = i => esc((i.product ?? i.products)?.name ?? 'Producto')
 function detalleCuenta(order, deliveryFee, { conPropinaSugerida = false } = {}) {
   let html = ''
   let subtotal = 0
-  for (const i of itemsDe(order)) {
+  for (const i of agruparLineas(itemsDe(order), { conEstado: false })) {
     const bruto = precioUnitario(i) * Number(i.quantity)
-    const desc = calcDiscount(bruto, i.discount_type, i.discount_value)
+    // El descuento se calcula línea por línea (un descuento fijo es por línea, no por grupo)
+    const desc = i.items.reduce((s, x) => s + calcDiscount(precioUnitario(x) * Number(x.quantity), x.discount_type, x.discount_value), 0)
     subtotal += bruto - desc
     html += linea(`${i.quantity} × ${nombreItem(i)}${nombreVariante(i.variant) ? ` (${esc(nombreVariante(i.variant))})` : ''}`, money(bruto))
     if (desc > 0) html += linea('&nbsp;&nbsp;Descuento', `−${money(desc)}`, 't-pequeno')
@@ -173,7 +174,7 @@ export function paginaPrueba({ restaurante, papel }) {
 // ── Comanda de cocina: letra grande, sin precios ───────────────────────────────
 // items: las líneas a imprimir (todas, o solo las nuevas con titulo 'ADICIÓN')
 export function comanda({ order, items, titulo = 'COMANDA', fecha = new Date() }) {
-  const lineas = (items || itemsDe(order)).filter(i => i.status !== 'cancelled')
+  const lineas = agruparLineas((items || itemsDe(order)).filter(i => i.status !== 'cancelled'))
   const cuerpo = lineas.map(i => `<div class="t-comanda-item">
       <span class="t-cant">${esc(i.quantity)}</span>
       <span>${nombreItem(i)}${nombreVariante(i.variant) ? `<br><span class="t-variante">${esc(nombreVariante(i.variant))}</span>` : ''}${i.status === 'done' ? ' <span class="t-pequeno">(listo)</span>' : ''}</span>

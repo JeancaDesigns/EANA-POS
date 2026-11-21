@@ -8,7 +8,7 @@ import { db } from '../../db/localDB'
 import { cacheOrders, getCachedOrders } from '../../db/cacheHelpers'
 import { buildWhatsappLink, getEstimatedTime } from '../../utils/whatsapp'
 import { orderTotal, propinaSugerida, separarPropina, PORCENTAJE_PROPINA, pendienteDePago, seleccionDePago, lineaConCantidad } from '../../utils/totales'
-import { precioUnitario } from '../../utils/precio'
+import { precioUnitario, agruparLineas, nombreVariante } from '../../utils/precio'
 import { newId } from '../../utils/uuid'
 import { liberarMesaSiQuedaVacia, pideNombre, nombreMesa } from '../../utils/mesas'
 import { inicioJornada } from '../../utils/jornada'
@@ -1082,24 +1082,31 @@ export default function CajeroHome() {
                   </div>
                 )}
                 <ul className="px-4">
-                  {cobrarOrder.items.filter(i => i.status !== 'cancelled').map(item => {
+                  {agruparLineas(cobrarOrder.items.filter(i => i.status !== 'cancelled'), { conEstado: false }).map(item => {
+                    // Líneas iguales juntas; al pagar por producto, lo elegido se reparte entre ellas en orden
                     const max = Number(item.quantity)
-                    const n = seleccion?.[item.id] || 0
-                    const fijar = v => cambiarSeleccion({ ...seleccion, [item.id]: Math.max(0, Math.min(max, v)) })
+                    const n = item.items.reduce((s, x) => s + (seleccion?.[x.id] || 0), 0)
+                    const fijar = v => {
+                      let resta = Math.max(0, Math.min(max, v))
+                      const nueva = { ...seleccion }
+                      for (const x of item.items) { const toma = Math.min(Number(x.quantity), resta); nueva[x.id] = toma; resta -= toma }
+                      cambiarSeleccion(nueva)
+                    }
+                    const nombre = `${item.product.name}${nombreVariante(item.variant) ? ` · ${nombreVariante(item.variant)}` : ''}`
                     return seleccion ? (
-                      <li key={item.id} className="flex items-center gap-3 py-2 border-b border-zinc-100">
+                      <li key={item.clave} className="flex items-center gap-3 py-2 border-b border-zinc-100">
                         <div className="flex items-center gap-1 shrink-0">
                           <button type="button" onClick={() => fijar(n - 1)} disabled={n === 0} aria-label={`Quitar un ${item.product.name}`} className="w-9 h-9 rounded-lg border border-zinc-200 text-lg font-bold text-zinc-700 disabled:opacity-30">−</button>
                           <span className="font-mono text-sm font-bold w-12 text-center tabular">{n}<span className="text-zinc-400 font-semibold">/{max}</span></span>
                           <button type="button" onClick={() => fijar(n + 1)} disabled={n === max} aria-label={`Agregar un ${item.product.name}`} className="w-9 h-9 rounded-lg border border-zinc-200 text-lg font-bold text-zinc-700 disabled:opacity-30">+</button>
                         </div>
-                        <button type="button" onClick={() => fijar(n === max ? 0 : max)} className={`flex-1 text-left text-sm font-semibold ${n > 0 ? 'text-zinc-900' : 'text-zinc-500'}`}>{item.product.name}</button>
-                        <span className={`font-mono text-sm font-semibold tabular ${n > 0 ? 'text-zinc-800' : 'text-zinc-400'}`}>{money(orderTotal({ items: [lineaConCantidad(item, n)] }))}</span>
+                        <button type="button" onClick={() => fijar(n === max ? 0 : max)} className={`flex-1 text-left text-sm font-semibold ${n > 0 ? 'text-zinc-900' : 'text-zinc-500'}`}>{nombre}</button>
+                        <span className={`font-mono text-sm font-semibold tabular ${n > 0 ? 'text-zinc-800' : 'text-zinc-400'}`}>{money(orderTotal({ items: item.items.map(x => lineaConCantidad(x, seleccion?.[x.id] || 0)) }))}</span>
                       </li>
                     ) : (
-                      <li key={item.id} className="flex items-baseline gap-3 py-2.5 border-b border-zinc-100">
+                      <li key={item.clave} className="flex items-baseline gap-3 py-2.5 border-b border-zinc-100">
                         <span className="font-mono text-xs font-semibold text-zinc-500 w-6 shrink-0">{item.quantity}×</span>
-                        <span className="flex-1 text-sm font-semibold text-zinc-800">{item.product.name}</span>
+                        <span className="flex-1 text-sm font-semibold text-zinc-800">{nombre}</span>
                         <span className="font-mono text-sm font-semibold text-zinc-800 tabular">{money(precioUnitario(item) * item.quantity)}</span>
                       </li>
                     )

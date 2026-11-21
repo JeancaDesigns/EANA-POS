@@ -7,7 +7,7 @@ import { useOnlineStatus } from '../hooks/useOnlineStatus'
 import { supabase } from '../supabaseClient'
 import { useAuthStore, restauranteTicket } from '../store/authStore'
 import { useCartPersistence } from '../hooks/useCartPersistence'
-import { precioUnitario, precioBase, nombreVariante } from '../utils/precio'
+import { precioUnitario, precioBase, nombreVariante, agruparLineas } from '../utils/precio'
 import ProductPicker, { VariantSheet } from './ProductPicker'
 import { liberarMesaSiQuedaVacia, tipoMesa, nombreMesa } from '../utils/mesas'
 import { horaProgramadaISO } from '../utils/hora'
@@ -126,6 +126,18 @@ export default function PedidoActivo({ table, orderId = null, onClose, onCobrar 
       const { [item.id]: _, ...resto } = prev // eslint-disable-line no-unused-vars
       return actual + delta === 0 ? resto : { ...resto, [item.id]: actual + delta }
     })
+  }
+
+  // Una fila agrupada (varias líneas iguales): + suma a la última; − quita de la última que se pueda
+  function ajustarGrupo(grupo, delta) {
+    if (delta > 0) return ajustar(grupo.items[grupo.items.length - 1], delta)
+    const quitable = [...grupo.items].reverse().find(i => i.quantity + (ajustes[i.id] || 0) > Number(i.paid_qty || 0))
+    if (!quitable) { avisar('Esas unidades ya se pagaron en caja'); return }
+    ajustar(quitable, delta)
+  }
+
+  async function saveNoteGrupo(grupo, note) {
+    for (const i of grupo.items) await saveNote(i.id, note)
   }
 
   async function saveNote(itemId, note) {
@@ -320,12 +332,12 @@ export default function PedidoActivo({ table, orderId = null, onClose, onCobrar 
               <p className="text-sm text-zinc-500 py-4">Sin productos</p>
             ) : (
               <ul className="flex flex-col divide-y divide-zinc-100">
-                {activeItems.map(item => {
+                {agruparLineas(activeItems).map(item => {
                   const st = item.status === 'done' ? ITEM_STATUS.done : usaCocina() ? ITEM_STATUS.pending : ITEM_STATUS.pedido
-                  const delta = listaAjustes.find(a => a.item.id === item.id)?.delta || 0
+                  const delta = item.items.reduce((s, i) => s + (listaAjustes.find(a => a.item.id === i.id)?.delta || 0), 0)
                   const cantidad = item.quantity + delta
                   return (
-                    <li key={item.id} className="py-3 flex flex-col gap-2">
+                    <li key={item.clave} className="py-3 flex flex-col gap-2">
                       <div className="flex items-start gap-3">
                         <div className="flex-1 min-w-0">
                           <p className="text-sm font-bold text-zinc-900">{item.product?.name}</p>
@@ -344,31 +356,31 @@ export default function PedidoActivo({ table, orderId = null, onClose, onCobrar 
                       </div>
                       <div className="flex items-center justify-between gap-2">
                         <div className={`flex items-center rounded-lg border bg-surface ${delta !== 0 ? 'border-[var(--brand)]' : 'border-zinc-200'} ${!editable || confirming ? 'opacity-50 pointer-events-none' : ''}`}>
-                          <button onClick={() => ajustar(item, -1)} aria-label={`Quitar uno de ${item.product?.name}`} className="w-10 h-9 flex items-center justify-center text-zinc-600 hover:bg-zinc-50 rounded-l-lg"><Minus size={15} /></button>
+                          <button onClick={() => ajustarGrupo(item, -1)} aria-label={`Quitar uno de ${item.product?.name}`} className="w-10 h-9 flex items-center justify-center text-zinc-600 hover:bg-zinc-50 rounded-l-lg"><Minus size={15} /></button>
                           <span className="w-8 text-center font-mono text-sm font-semibold text-zinc-900">{cantidad}</span>
-                          <button onClick={() => ajustar(item, 1)} aria-label={`Agregar uno de ${item.product?.name}`} className="w-10 h-9 flex items-center justify-center text-zinc-600 hover:bg-zinc-50 rounded-r-lg"><Plus size={15} /></button>
+                          <button onClick={() => ajustarGrupo(item, 1)} aria-label={`Agregar uno de ${item.product?.name}`} className="w-10 h-9 flex items-center justify-center text-zinc-600 hover:bg-zinc-50 rounded-r-lg"><Plus size={15} /></button>
                         </div>
                         <button
                           disabled={!editable}
-                          onClick={() => { setEditingNote(item.id); setNoteDraft(item.note || '') }}
+                          onClick={() => { setEditingNote(item.clave); setNoteDraft(item.note || '') }}
                           className={`h-9 px-2.5 rounded-lg text-xs font-bold flex items-center gap-1.5 transition-colors disabled:opacity-50 ${item.note ? 'text-orange-700 bg-orange-50' : 'text-zinc-500 hover:bg-zinc-100'}`}
                         >
                           <StickyNote size={14} aria-hidden="true" />
                           {item.note ? 'Editar nota' : 'Nota'}
                         </button>
                       </div>
-                      {editingNote === item.id ? (
+                      {editingNote === item.clave ? (
                         <div className="flex gap-2">
                           <input
                             autoFocus
                             value={noteDraft}
                             onChange={e => setNoteDraft(e.target.value)}
-                            onKeyDown={e => e.key === 'Enter' && saveNote(item.id, noteDraft)}
+                            onKeyDown={e => e.key === 'Enter' && saveNoteGrupo(item, noteDraft)}
                             placeholder="Ej: sin cebolla"
                             aria-label={`Nota para ${item.product?.name}`}
                             className="flex-1 h-10 px-3 rounded-lg bg-surface border border-zinc-300 text-sm text-zinc-900 outline-none focus:border-[var(--brand)] placeholder:text-zinc-400"
                           />
-                          <button onClick={() => saveNote(item.id, noteDraft)} className="h-10 px-3 rounded-lg bg-zinc-900 text-surface text-sm font-bold">Guardar</button>
+                          <button onClick={() => saveNoteGrupo(item, noteDraft)} className="h-10 px-3 rounded-lg bg-zinc-900 text-surface text-sm font-bold">Guardar</button>
                         </div>
                       ) : item.note ? (
                         <p className="text-xs text-orange-700">Nota: {item.note}</p>
