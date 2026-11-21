@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react'
-import { Search, Plus, X } from 'lucide-react'
+import { Search, Plus, Minus, X } from 'lucide-react'
 import { precioBase } from '../utils/precio'
 
 const money = n => `$${Number(n || 0).toLocaleString('es-CO')}`
@@ -110,11 +110,22 @@ export default function ProductPicker({ products, categories, qtyOf, onAdd, bott
   )
 }
 
-// Hoja para elegir la variante de un producto (tamaño, sabor…)
+// Hoja para elegir las opciones de un producto (tamaño, sabor, michelada…) con cantidad por opción:
+// 5 cervezas, 1 michelada = 4 en "Normal" y 1 en "Michelada", y se agregan de una vez.
+// onPick(variante, cantidad) se llama una vez por cada opción con cantidad.
 export function VariantSheet({ product, onPick, onClose }) {
+  const [cant, setCant] = useState({})
   if (!product) return null
+  const sumar = (v, d) => setCant(c => ({ ...c, [v]: Math.max(0, (c[v] || 0) + d) }))
+  const total = product.variants.reduce((s, v) => s + (cant[v] || 0), 0)
+  const valor = product.variants.reduce((s, v) => s + (cant[v] || 0) * precioBase(product, v), 0)
+  const cerrar = () => { setCant({}); onClose() }
+  const agregar = () => {
+    for (const v of product.variants) if (cant[v] > 0) onPick(v, cant[v])
+    setCant({})
+  }
   return (
-    <div className="fixed inset-0 z-[80] flex items-end sm:items-center justify-center bg-black/40 backdrop-blur-[2px]" onClick={onClose}>
+    <div className="fixed inset-0 z-[80] flex items-end sm:items-center justify-center bg-black/40 backdrop-blur-[2px]" onClick={cerrar}>
       <div
         role="dialog"
         aria-label={`Opciones de ${product.name}`}
@@ -124,22 +135,35 @@ export function VariantSheet({ product, onPick, onClose }) {
         <div className="flex items-start justify-between gap-3">
           <div>
             <h3 className="text-lg font-extrabold tracking-tight text-zinc-900">{product.name}</h3>
-            <p className="text-sm text-zinc-500">Elige una opción</p>
+            <p className="text-sm text-zinc-500">Elige cuántas de cada opción</p>
           </div>
-          <button onClick={onClose} aria-label="Cerrar" className="w-10 h-10 rounded-xl flex items-center justify-center text-zinc-500 hover:bg-zinc-100"><X size={18} /></button>
+          <button onClick={cerrar} aria-label="Cerrar" className="w-10 h-10 rounded-xl flex items-center justify-center text-zinc-500 hover:bg-zinc-100"><X size={18} /></button>
         </div>
-        <div className="grid grid-cols-2 gap-2">
-          {product.variants.map(v => (
-            <button
-              key={v}
-              onClick={() => onPick(v)}
-              className="min-h-14 py-2 px-3 rounded-xl border border-zinc-200 bg-surface text-sm font-bold text-zinc-800 hover:border-[var(--brand)] hover:bg-[var(--brand-light)] transition-colors"
-            >
-              <span className="block">{v.replace(/\s*\(\+\s*\$?[\d.,]+\)\s*$/, '')}</span>
-              <span className="block font-mono text-xs font-semibold text-zinc-500 tabular">{money(precioBase(product, v))}</span>
-            </button>
-          ))}
+        <div className="flex flex-col gap-2">
+          {product.variants.map(v => {
+            const n = cant[v] || 0
+            return (
+              <div key={v} className={`flex items-center gap-3 rounded-xl border p-2 pl-3 transition-colors ${n ? 'border-[var(--brand)] bg-[var(--brand-light)]' : 'border-zinc-200 bg-surface'}`}>
+                <button onClick={() => sumar(v, 1)} className="flex-1 min-w-0 text-left py-1">
+                  <span className="block text-sm font-bold text-zinc-800">{v.replace(/\s*\(\+\s*\$?[\d.,]+\)\s*$/, '')}</span>
+                  <span className="block font-mono text-xs font-semibold text-zinc-500 tabular">{money(precioBase(product, v))}</span>
+                </button>
+                <div className="flex items-center rounded-lg border border-zinc-200 bg-surface">
+                  <button onClick={() => sumar(v, -1)} disabled={!n} aria-label={`Una ${v} menos`} className="w-11 h-11 flex items-center justify-center text-zinc-700 disabled:opacity-30"><Minus size={16} /></button>
+                  <span className="w-8 text-center font-mono font-bold tabular" aria-live="polite">{n}</span>
+                  <button onClick={() => sumar(v, 1)} aria-label={`Una ${v} más`} className="w-11 h-11 flex items-center justify-center text-zinc-700"><Plus size={16} /></button>
+                </div>
+              </div>
+            )
+          })}
         </div>
+        <button
+          onClick={agregar}
+          disabled={!total}
+          className="h-12 rounded-xl bg-[var(--brand)] text-white font-bold disabled:opacity-40 flex items-center justify-center gap-2"
+        >
+          {total ? <>Agregar {total} · <span className="font-mono tabular">{money(valor)}</span></> : 'Elige al menos una'}
+        </button>
       </div>
     </div>
   )

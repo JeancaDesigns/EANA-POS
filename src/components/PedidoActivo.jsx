@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { useNavigate } from 'react-router-dom'
 import { ArrowLeft, Plus, Minus, X, StickyNote, Clock, ArrowRightLeft, Ban, Bike, Store, Printer, ChefHat, Receipt } from 'lucide-react'
 import { useActiveOrder } from '../hooks/useActiveOrder'
 import { useProducts } from '../hooks/useProducts'
@@ -28,8 +29,11 @@ const ITEM_STATUS = {
   pedido: { text: 'Pedido', cls: 'text-zinc-500' }, // restaurante sin cocina
 }
 
-export default function PedidoActivo({ table, orderId = null, onClose }) {
-  const { user } = useAuthStore()
+export default function PedidoActivo({ table, orderId = null, onClose, onCobrar = null }) {
+  const { user, slug } = useAuthStore()
+  const navigate = useNavigate()
+  // Quien registra pagos (cajero, admin, dev) puede ir a cobrar este pedido desde la mesa
+  const puedeCobrar = (user?.roles || []).some(r => ['cajero', 'admin', 'dev'].includes(r))
   const isOnline = useOnlineStatus()
   const [selectedOrderId, setSelectedOrderId] = useState(orderId)
   const { order, orders, items, loading, refetch } = useActiveOrder(table.id, selectedOrderId)
@@ -73,13 +77,21 @@ export default function PedidoActivo({ table, orderId = null, onClose }) {
   const masUnidades = newCount + listaAjustes.reduce((s, a) => s + Math.max(0, a.delta), 0)
   const menosUnidades = listaAjustes.reduce((s, a) => s + Math.max(0, -a.delta), 0)
   const hayCambios = newItems.length > 0 || listaAjustes.length > 0
+
+  // Ir a caja con este pedido listo para registrar el pago
+  async function irACobrar() {
+    if (!order) return
+    if (hayCambios && !(await confirmar('Hay cambios sin confirmar en este pedido. Se cobrará lo que ya está enviado.', { titulo: 'Ir a cobrar', aceptar: 'Ir a cobrar', peligro: false }))) return
+    if (onCobrar) { onCobrar(order); return }
+    navigate(`/${slug}/caja?cobrar=${order.id}`)
+  }
   // Sin conexión también se puede agregar, quitar, anotar y cancelar: queda en el equipo y se
   // envía al volver (edicionOffline). Mover de mesa y cambiar el tipo de entrega sí necesitan conexión.
   const editable = !!order
   const editableEnLinea = isOnline && !!order
 
   // ── Productos nuevos (adición) ──────────────────────────────────────────────
-  function addProduct(product, variant = null) {
+  function addProduct(product, variant = null, cantidad = 1) {
     if (product.variants?.length > 0 && !variant) {
       setVariantModal(product)
       return
@@ -87,8 +99,8 @@ export default function PedidoActivo({ table, orderId = null, onClose }) {
     const key = lineKey(product.id, variant)
     setNewItems(prev => {
       const existing = prev.find(i => lineKey(i.product.id, i.variant) === key)
-      if (existing) return prev.map(i => lineKey(i.product.id, i.variant) === key ? { ...i, quantity: i.quantity + 1 } : i)
-      return [...prev, { product, quantity: 1, note: '', variant }]
+      if (existing) return prev.map(i => lineKey(i.product.id, i.variant) === key ? { ...i, quantity: i.quantity + cantidad } : i)
+      return [...prev, { product, quantity: cantidad, note: '', variant }]
     })
   }
 
@@ -495,6 +507,15 @@ export default function PedidoActivo({ table, orderId = null, onClose }) {
                 <span className="hidden sm:inline">Mover</span>
               </button>
             )}
+            {puedeCobrar && (
+              <button
+                onClick={irACobrar}
+                className="h-10 px-3 rounded-xl bg-[var(--brand)] text-white text-sm font-bold hover:opacity-90 flex items-center gap-1.5"
+              >
+                <Receipt size={16} aria-hidden="true" />
+                <span>Cobrar</span>
+              </button>
+            )}
             <button
               onClick={() => setShowImprimir(true)}
               aria-label="Imprimir"
@@ -572,7 +593,7 @@ export default function PedidoActivo({ table, orderId = null, onClose }) {
 
       <VariantSheet
         product={variantModal}
-        onPick={v => { addProduct(variantModal, v); setVariantModal(null) }}
+        onPick={(v, n) => { addProduct(variantModal, v, n); setVariantModal(null) }}
         onClose={() => setVariantModal(null)}
       />
 

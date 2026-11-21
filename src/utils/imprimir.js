@@ -155,8 +155,24 @@ async function imprimirSunmi(zona, papel) {
     ctx.fillStyle = '#fff'
     ctx.fillRect(0, 0, puntos, lienzo.height)
     ctx.drawImage(lienzo, margen, 0, puntos - 2 * margen, lienzo.height)
-    const img = ctx.getImageData(0, 0, puntos, lienzo.height)
+    const alto = lienzo.height
+    const img = ctx.getImageData(0, 0, puntos, alto)
     const d = img.data
+
+    // App POS Sunmi 1.3+: los bits van directo a la impresora (1 = negro), sin hacer un PNG ni que
+    // Android lo vuelva a abrir: es lo que más tiempo ahorra.
+    if (typeof nativo.imprimirRaster === 'function') {
+      const anchoBytes = puntos >> 3
+      const bits = new Uint8Array(anchoBytes * alto)
+      for (let y = 0, i = 0; y < alto; y++) {
+        const fila = y * anchoBytes
+        for (let x = 0; x < puntos; x++, i += 4) {
+          if (0.299 * d[i] + 0.587 * d[i + 1] + 0.114 * d[i + 2] < 170) bits[fila + (x >> 3)] |= 0x80 >> (x & 7)
+        }
+      }
+      return nativo.imprimirRaster(aBase64(bits), anchoBytes, alto) === true
+    }
+
     for (let i = 0; i < d.length; i += 4) {
       const v = 0.299 * d[i] + 0.587 * d[i + 1] + 0.114 * d[i + 2] < 170 ? 0 : 255
       d[i] = d[i + 1] = d[i + 2] = v
@@ -168,6 +184,13 @@ async function imprimirSunmi(zona, papel) {
     console.error('Impresión Sunmi', e)
     return false
   }
+}
+
+// Bytes → base64 por partes (String.fromCharCode con muchos argumentos revienta la pila)
+function aBase64(bytes) {
+  let txt = ''
+  for (let i = 0; i < bytes.length; i += 0x8000) txt += String.fromCharCode.apply(null, bytes.subarray(i, i + 0x8000))
+  return btoa(txt)
 }
 
 // Preguntar o no según la preferencia del equipo ('siempre' | 'nunca' | 'preguntar')
