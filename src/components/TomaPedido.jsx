@@ -38,7 +38,7 @@ export default function TomaPedido({ table, onClose, onConfirmed }) {
   const [variantModal, setVariantModal] = useState(null)
   useCartPersistence(`cart-mesa-${table.id}`, items, setItems)
 
-  function addProduct(product, variant = null) {
+  function addProduct(product, variant = null, cantidad = 1) {
     if (product.variants?.length > 0 && !variant) {
       setVariantModal(product)
       return
@@ -46,8 +46,8 @@ export default function TomaPedido({ table, onClose, onConfirmed }) {
     const key = lineKey(product.id, variant)
     setItems(prev => {
       const existing = prev.find(i => lineKey(i.product.id, i.variant) === key)
-      if (existing) return prev.map(i => lineKey(i.product.id, i.variant) === key ? { ...i, quantity: i.quantity + 1 } : i)
-      return [...prev, { product, quantity: 1, note: '', variant }]
+      if (existing) return prev.map(i => lineKey(i.product.id, i.variant) === key ? { ...i, quantity: i.quantity + cantidad } : i)
+      return [...prev, { product, quantity: cantidad, note: '', variant }]
     })
   }
 
@@ -408,7 +408,7 @@ export default function TomaPedido({ table, onClose, onConfirmed }) {
       {/* Opciones del producto (variantes) */}
       <VariantSheet
         product={variantModal}
-        onPick={v => { addProduct(variantModal, v); setVariantModal(null) }}
+        onPick={(v, n) => { addProduct(variantModal, v, n); setVariantModal(null) }}
         onClose={() => setVariantModal(null)}
       />
     </div>

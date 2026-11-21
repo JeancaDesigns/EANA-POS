@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { supabase } from '../../supabaseClient'
 import { useAuthStore, restauranteTicket } from '../../store/authStore'
 import PedidoActivo from '../../components/PedidoActivo'
@@ -711,6 +711,20 @@ export default function CajeroHome() {
 
   const totalHistorial = filteredHistorial.reduce((s, p) => s + p.total, 0)
 
+  // ─── Llegó desde una mesa con "Cobrar" (?cobrar=<id del pedido>) ─────────────
+  const cobrarDesdeMesa = useRef(new URLSearchParams(window.location.search).get('cobrar'))
+  useEffect(() => {
+    const id = cobrarDesdeMesa.current
+    if (!id || !orders.length) return
+    cobrarDesdeMesa.current = null
+    window.history.replaceState(null, '', window.location.pathname)
+    const p = orders.find(x => x.id === id)
+    setTimeout(() => {
+      if (p) { setView('cobrar'); selectOrder(p) }
+      else avisar('Ese pedido ya no está pendiente de pago')
+    }, 0)
+  }, [orders]) // eslint-disable-line react-hooks/exhaustive-deps
+
   // ─── Selección y filtros ─────────────────────────────────────────────────────
   function selectOrder(pedido) {
     const o = pendienteDePago(pedido)
@@ -1371,6 +1385,11 @@ export default function CajeroHome() {
           table={{ ...selectedOrder.table, id: selectedOrder.table_id }}
           orderId={selectedOrder.id}
           onClose={() => { setSelectedOrder(null); refetch() }}
+          onCobrar={o => {
+            setSelectedOrder(null)
+            const p = orders.find(x => x.id === o.id)
+            if (p) { setView('cobrar'); selectOrder(p) }
+          }}
         />
       )}
 
