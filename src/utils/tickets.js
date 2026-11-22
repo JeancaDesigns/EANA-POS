@@ -95,13 +95,15 @@ function detalleCuenta(order, deliveryFee, { conPropinaSugerida = false } = {}) 
   const esDomicilio = order.delivery_type === 'delivery' && order.table?.is_delivery
   const domicilio = esDomicilio ? Number(deliveryFee) || 0 : 0
   const total = orderTotal(order, deliveryFee)
-  const descGeneral = subtotal + domicilio - total
+  const abonado = Number(order.abonado) || 0
+  const descGeneral = subtotal + domicilio - orderTotal({ ...order, abonado: 0 }, deliveryFee)
 
   html += SEP
   const propina = conPropinaSugerida ? propinaSugerida(order, deliveryFee) : 0
-  if (domicilio > 0 || descGeneral > 0 || propina > 0) html += linea('Subtotal', money(subtotal))
+  if (domicilio > 0 || descGeneral > 0 || propina > 0 || abonado > 0) html += linea('Subtotal', money(subtotal))
   if (domicilio > 0) html += linea('Domicilio', money(domicilio))
   if (descGeneral > 0) html += linea('Descuento', `−${money(descGeneral)}`)
+  if (abonado > 0) html += linea('Abonado antes', `−${money(abonado)}`)
   if (propina > 0) html += linea(`Propina sugerida (${PORCENTAJE_PROPINA}%)`, money(propina))
   html += linea('TOTAL', money(total + propina), 't-total')
   return { html, total }
