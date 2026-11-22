@@ -19,7 +19,8 @@ export function orderTotal(order, deliveryFee) {
     }, 0)
   const isDelivery = order.delivery_type === 'delivery' && order.table?.is_delivery
   const subtotal = itemsTotal + (isDelivery ? Number(deliveryFee) || 0 : 0)
-  return subtotal - calcDiscount(subtotal, order.discount_type, order.discount_value)
+  // order.abonado: lo que ya abonaron por monto (payments.abono), lo pone la caja al cargar el pedido
+  return Math.max(0, subtotal - calcDiscount(subtotal, order.discount_type, order.discount_value) - (Number(order.abonado) || 0))
 }
 
 // ── Propina (voluntaria; NO es venta) ─────────────────────────────────────────
@@ -71,5 +72,5 @@ export function pendienteDePago(order) {
 export function seleccionDePago(order, seleccion) {
   const items = (order.items || []).filter(i => i.status !== 'cancelled' && seleccion[i.id] > 0)
     .map(i => lineaConCantidad(i, Math.min(seleccion[i.id], Number(i.quantity))))
-  return { ...order, items, discount_type: null, discount_value: 0, delivery_type: null }
+  return { ...order, items, discount_type: null, discount_value: 0, delivery_type: null, abonado: 0 }
 }

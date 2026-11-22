@@ -41,13 +41,17 @@ function useCajaOrders(restaurantId) {
       if (isOnline) {
         const { data } = await supabase
           .from('orders')
-          .select('*, table:tables(number, is_delivery, tipo, zone:zones(name)), items:order_items(*, product:products(name, price))')
+          .select('*, table:tables(number, is_delivery, tipo, zone:zones(name)), items:order_items(*, product:products(name, price)), pagos:payments(total, abono, voided)')
           .eq('restaurant_id', restaurantId)
           .in('status', ['draft', 'confirmed', 'delivered', 'dispatched', 'inDelivery'])
           .order('started_at', { ascending: true })
 
         if (!vivo) return
-        const result = data || []
+        // Lo que ya abonaron por monto: la caja cobra el total menos eso (orderTotal resta order.abonado)
+        const result = (data || []).map(({ pagos, ...o }) => ({
+          ...o,
+          abonado: (pagos || []).filter(p => p.abono && !p.voided).reduce((t, p) => t + Number(p.total || 0), 0),
+        }))
         setOrders(result)
         await cacheOrders(result, restaurantId)
 
@@ -189,7 +193,7 @@ function OrderRow({ order, deliveryFee, selected, onClick }) {
       </div>
       <div className="shrink-0 flex flex-col items-end gap-1.5">
         <span className="font-mono text-sm font-semibold text-zinc-900 tabular">{money(orderTotal(pendienteDePago(order), deliveryFee))}</span>
-        {pendienteDePago(order).yaPagado > 0 && <span className="text-[10px] font-bold text-zinc-500">pagaron una parte</span>}
+        {(pendienteDePago(order).yaPagado > 0 || order.abonado > 0) && <span className="text-[10px] font-bold text-zinc-500">{order.abonado > 0 ? `abonaron ${money(order.abonado)}` : 'pagaron una parte'}</span>}
         <span className={`h-5 px-1.5 inline-flex items-center rounded-full border text-[10px] font-bold ${st.cls}`}>{st.text}</span>
       </div>
     </button>
@@ -257,6 +261,9 @@ export default function CajeroHome() {
   const [conPropina, setConPropina] = useState(false)
   const [propina, setPropina] = useState('')
   const [fiado, setFiado] = useState(false)
+  const [abonando, setAbonando] = useState(false) // panel "Abonar": pagan una parte por monto
+  const [abonoMonto, setAbonoMonto] = useState('')
+  const [abonoMetodo, setAbonoMetodo] = useState('cash')
   const [debtorName, setDebtorName] = useState('')
   const [debtAmount, setDebtAmount] = useState('')
   const [selectedDebtor, setSelectedDebtor] = useState(null)
@@ -440,6 +447,8 @@ export default function CajeroHome() {
   }
 
   function limpiarCobro() {
+    setAbonando(false)
+    setAbonoMonto('')
     setCobrarOrder(null)
     setSeleccion(null)
     setPaymentId(null)
@@ -663,6 +672,42 @@ export default function CajeroHome() {
     if (ticket) ofrecerImpresion('alCobrar', ticket, { titulo: 'Cobro registrado', mensaje: '¿Imprimir el comprobante para el cliente?' })
   }
 
+
+  // Abono: pagan una parte por monto ("yo doy 20k, el resto lo dan ellos"). Es un pago normal
+  // (entra a caja y a ventas) marcado abono; el pedido sigue abierto con lo que falta.
+  async function registrarAbono() {
+    const monto = parseInt(abonoMonto) || 0
+    if (!cobrarOrder || monto <= 0) return
+    if (!isOnline) { avisar('El abono necesita conexión a internet'); return }
+    if (monto >= total) { avisar(`El abono debe ser menor que lo que falta (${money(total)}). Si pagan todo, usa Cobrar.`); return }
+    setProcesando(true)
+    try {
+      const { error } = await supabase.from('payments').insert({
+        id: newId(),
+        restaurant_id: user.restaurant_id,
+        order_id: cobrarOrder.id,
+        table_id: cobrarOrder.table_id,
+        cash: abonoMetodo === 'cash' ? monto : 0,
+        transfer: abonoMetodo === 'transfer' ? monto : 0,
+        total: monto,
+        tip_cash: 0,
+        tip_transfer: 0,
+        voided: false,
+        abono: true,
+        is_delivery: cobrarOrder.delivery_type === 'delivery' && !!cobrarOrder.table?.is_delivery,
+      })
+      if (error) throw new Error('No se pudo registrar el abono: ' + error.message)
+      if (abonoMetodo === 'cash') abrirCajon()
+      avisar(`Abono de ${money(monto)} registrado. Quedan ${money(total - monto)} por cobrar en ${orderTitle(cobrarOrder)}.`, { titulo: 'Abono registrado' })
+      limpiarCobro()
+    } catch (err) {
+      avisar(err.message)
+    } finally {
+      setProcesando(false)
+      refetch()
+      caja.refresh()
+    }
+  }
 
   function imprimirPrecuenta() {
     if (!cobrarOrder) return
@@ -970,6 +1015,7 @@ export default function CajeroHome() {
                     {payment.cash > 0 && ` · Efectivo ${money(payment.cash)}`}
                     {payment.transfer > 0 && ` · Transf. ${money(payment.transfer)}`}
                     {payment.items && ' · por producto'}
+                    {payment.abono && ' · abono'}
                   </p>
                 </div>
                 <div className="shrink-0 flex flex-col items-end gap-1">
@@ -1118,6 +1164,13 @@ export default function CajeroHome() {
                       <span className="font-mono text-sm font-semibold text-zinc-500 tabular">{money(cobrarOrder.yaPagado)}</span>
                     </li>
                   )}
+                  {!seleccion && cobrarOrder.abonado > 0 && (
+                    <li className="flex items-baseline gap-3 py-2.5 border-b border-zinc-100">
+                      <span className="w-6 shrink-0" />
+                      <span className="flex-1 text-sm text-zinc-500">Ya abonaron</span>
+                      <span className="font-mono text-sm font-semibold text-zinc-500 tabular">−{money(cobrarOrder.abonado)}</span>
+                    </li>
+                  )}
                   {!seleccion && cobrarOrder.delivery_type === 'delivery' && cobrarOrder.table?.is_delivery && (
                     <li className="flex items-baseline gap-3 py-2.5 border-b border-zinc-100">
                       <span className="w-6 shrink-0" />
@@ -1136,7 +1189,7 @@ export default function CajeroHome() {
                   )}
                 </ul>
                 <div className="px-4 py-4 bg-surface-2 flex items-center justify-between">
-                  <span className="text-sm font-bold text-zinc-700">{seleccion ? 'Paga esta persona' : cobrarOrder.yaPagado > 0 ? 'Falta por pagar' : 'Total'}</span>
+                  <span className="text-sm font-bold text-zinc-700">{seleccion ? 'Paga esta persona' : cobrarOrder.yaPagado > 0 || cobrarOrder.abonado > 0 ? 'Falta por pagar' : 'Total'}</span>
                   <span className="font-mono text-3xl font-semibold tracking-tight text-zinc-900 tabular">{money(total)}</span>
                 </div>
               </div>
@@ -1356,8 +1409,42 @@ export default function CajeroHome() {
                     )}
                   </div>}
 
+                  {/* Abonar: pagan una parte por monto y el pedido sigue abierto */}
+                  {!seleccion && !fiado && (
+                    <div className="rounded-2xl border border-zinc-200 bg-surface p-4 flex flex-col gap-3">
+                      <label className="flex items-center justify-between gap-3 cursor-pointer">
+                        <span>
+                          <span className="block text-sm font-bold text-zinc-800">Abonar</span>
+                          <span className="block text-xs text-zinc-500">Pagan una parte ahora y el resto más tarde: la cuenta sigue abierta</span>
+                        </span>
+                        <input type="checkbox" checked={abonando} onChange={() => { setAbonando(a => !a); setAbonoMonto('') }} className="w-5 h-5 accent-[var(--brand)]" />
+                      </label>
+                      {abonando && (
+                        <div className="flex flex-col gap-3 pt-3 border-t border-zinc-100">
+                          <div className="grid grid-cols-2 gap-2">
+                            {[['cash', 'Efectivo'], ['transfer', 'Transferencia']].map(([m, t]) => (
+                              <button key={m} type="button" onClick={() => setAbonoMetodo(m)}
+                                className={`h-11 rounded-xl border text-sm font-bold ${abonoMetodo === m ? 'bg-zinc-900 text-surface border-zinc-900' : 'border-zinc-300 bg-surface text-zinc-700'}`}>{t}</button>
+                            ))}
+                          </div>
+                          <label className="flex flex-col gap-1.5">
+                            <span className="text-sm font-bold text-zinc-700">¿Cuánto abonan?</span>
+                            <input type="number" inputMode="numeric" placeholder="0" value={abonoMonto} onChange={e => setAbonoMonto(e.target.value)} className={inputBase} />
+                          </label>
+                          {parseInt(abonoMonto) > 0 && (
+                            <p className="text-sm text-zinc-600">Quedan <b>{money(Math.max(0, total - (parseInt(abonoMonto) || 0)))}</b> por cobrar en esta cuenta.</p>
+                          )}
+                          <button type="button" onClick={registrarAbono} disabled={procesando || !(parseInt(abonoMonto) > 0) || parseInt(abonoMonto) >= total}
+                            className="h-12 rounded-xl bg-zinc-900 text-surface text-sm font-extrabold disabled:opacity-40">
+                            {procesando ? 'Registrando…' : `Registrar abono de ${money(parseInt(abonoMonto) || 0)}`}
+                          </button>
+                        </div>
+                      )}
+                    </div>
+                  )}
+
                   {/* Cobrar */}
-                  <div className="sticky bottom-24 lg:bottom-0 pt-2 bg-gradient-to-t from-canvas via-canvas to-transparent">
+                  {!abonando && <div className="sticky bottom-24 lg:bottom-0 pt-2 bg-gradient-to-t from-canvas via-canvas to-transparent">
                     <button
                       onClick={handleCobrar}
                       disabled={procesando || (!fiado && descuadre) || fiadoIncompleto || (!!seleccion && unidadesSel === 0)}
@@ -1378,7 +1465,7 @@ export default function CajeroHome() {
                               ? `Registrar ${money(sumaPagos)} pagado + ${money(debtAmount || 0)} fiado`
                               : `Cobrar ${money(aPagar)} y liberar mesa`}
                     </button>
-                  </div>
+                  </div>}
                 </>
               )}
             </div>
