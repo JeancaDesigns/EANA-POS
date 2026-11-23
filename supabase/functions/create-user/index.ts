@@ -55,7 +55,7 @@ serve(async (req) => {
 
     const safeRoles: string[] = (Array.isArray(roles) ? roles : [roles]).filter(Boolean)
     const allowedRoles = callerIsDev ? [...STAFF_ROLES, 'dev'] : STAFF_ROLES
-    if (safeRoles.length === 0 || safeRoles.some((r: { roles?: string[] | null; restaurant_id?: string | null }) => !allowedRoles.includes(r))) {
+    if (safeRoles.length === 0 || safeRoles.some((r: string) => !allowedRoles.includes(r))) {
       return json({ error: 'Rol no permitido' }, 403)
     }
 
@@ -79,7 +79,7 @@ serve(async (req) => {
       .not('auth_user_id', 'is', null)
     const cuentaExistente = existente?.[0]?.auth_user_id
     if (cuentaExistente) {
-      if (existente!.some((e: { roles?: string[] | null; restaurant_id?: string | null }) => e.auth_user_id === cuentaExistente && e.restaurant_id === targetRestaurantId)) {
+      if (existente!.some((e: { auth_user_id?: string | null; restaurant_id?: string | null }) => e.auth_user_id === cuentaExistente && e.restaurant_id === targetRestaurantId)) {
         return json({ error: 'Esta persona ya está en este restaurante' }, 400)
       }
       const { error: dbError } = await supabaseAdmin.from('users').insert(fila(cuentaExistente, false))

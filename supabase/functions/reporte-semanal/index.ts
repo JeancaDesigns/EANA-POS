@@ -61,7 +61,7 @@ async function datosSemana(db: any, rid: string, desde: Date, hasta: Date) {
 
 function analizar(pagos: Fila[], lineas: Fila[], recetas: Record<string, Fila[]>, desde: Date) {
   const ventas = pagos.reduce((s, p) => s + Number(p.total || 0), 0)
-  const pedidos = new Set(pagos.map((p: { roles?: string[] | null; restaurant_id?: string | null }) => p.order_id)).size
+  const pedidos = new Set(pagos.map(p => p.order_id)).size
   const prod: Record<string, Fila> = {}, cat: Record<string, number> = {}
   const hora = Array(24).fill(0), dia = Array(7).fill(0)
   let costo = 0, conCosto = 0
@@ -95,7 +95,7 @@ function analizar(pagos: Fila[], lineas: Fila[], recetas: Record<string, Fila[]>
     propinas: pagos.reduce((s, p) => s + Number(p.tip_cash || 0) + Number(p.tip_transfer || 0), 0),
     unidades: Object.values(prod).reduce((s, p) => s + p.unidades, 0),
     top: Object.values(prod).sort((a, b) => b.unidades - a.unidades).slice(0, 15),
-    rentables: Object.values(prod).filter((p: { roles?: string[] | null; restaurant_id?: string | null }) => p.conCosto).map((p: { roles?: string[] | null; restaurant_id?: string | null }) => ({ ...p, ganancia: p.ingresos - p.costo })).sort((a, b) => b.ganancia - a.ganancia),
+    rentables: Object.values(prod).filter(p => p.conCosto).map(p => ({ ...p, ganancia: p.ingresos - p.costo })).sort((a, b) => b.ganancia - a.ganancia),
     totalLineas: Object.values(prod).reduce((s, p) => s + p.ingresos, 0),
     porDia, porHora: hora,
     categorias: Object.entries(cat).sort((a, b) => b[1] - a[1]),
