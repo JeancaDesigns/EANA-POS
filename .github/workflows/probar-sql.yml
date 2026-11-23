@@ -1,0 +1,49 @@
+# Corre en Supabase las pruebas de supabase/tests/prueba_*.sql que cambiaron en una rama
+# (frente a main) y SIEMPRE las deshace: nunca se guarda nada.
+#
+# Las pruebas aplican una migración nueva dentro de una transacción, actúan como distintos
+# usuarios y terminan con un error a propósito cuyo mensaje trae los resultados. Así una
+# migración delicada (permisos, RLS) se prueba con los datos reales antes de fusionarla.
+#
+# Garantías: cada archivo corre en una sola conexión con ON_ERROR_STOP y al final se manda
+# "rollback"; un archivo con COMMIT no se corre.
+# Usa el mismo secreto que las migraciones: SUPABASE_DB_URL.
+name: Probar SQL (se deshace)
+
+on:
+  push:
+    branches-ignore: [main]
+    paths: ['supabase/tests/prueba_*.sql']
+  workflow_dispatch:
+
+jobs:
+  probar:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Instalar psql
+        run: |
+          if ! command -v psql >/dev/null; then sudo apt-get update -qq && sudo apt-get install -y -qq postgresql-client; fi
+
+      - name: Correr pruebas (sin guardar nada)
+        env:
+          DB: ${{ secrets.SUPABASE_DB_URL }}
+        run: |
+          set -uo pipefail
+          if [ -z "$DB" ]; then echo "::error::Falta el secreto SUPABASE_DB_URL"; exit 1; fi
+          archivos=$(git diff --name-only origin/main...HEAD -- 'supabase/tests/prueba_*.sql')
+          if [ -z "$archivos" ]; then echo "Ninguna prueba cambió frente a main"; exit 0; fi
+          for f in $archivos; do
+            [ -f "$f" ] || continue
+            if grep -qiE '^\s*commit\b' "$f"; then echo "::error::$f tiene COMMIT: no se corre"; exit 1; fi
+            echo "### $f" >> "$GITHUB_STEP_SUMMARY"
+            salida=$({ cat "$f"; echo; echo "rollback;"; } | psql "$DB" -v ON_ERROR_STOP=1 -q 2>&1)
+            echo "$salida"
+            echo '```' >> "$GITHUB_STEP_SUMMARY"
+            echo "$salida" | grep -E 'ERROR|RESULTADOS' | sed 's/ || /\n/g' >> "$GITHUB_STEP_SUMMARY"
+            echo '```' >> "$GITHUB_STEP_SUMMARY"
+            if ! echo "$salida" | grep -q 'RESULTADOS'; then echo "::error::$f no llegó a los resultados"; exit 1; fi
+          done

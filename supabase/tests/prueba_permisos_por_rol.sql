@@ -1,5 +1,6 @@
 -- ============================================================================
 -- PRUEBA DE "PERMISOS POR ROL" SIN GUARDAR NADA.
+-- También la corre sola la acción "Probar SQL" de GitHub al subirla a una rama.
 -- Pegar completo en Supabase → SQL Editor → Run.
 -- Aplica supabase/migrations/20261123002900_permisos_por_rol.sql y prueba como la mesera
 -- y el admin de Social, la cocina de Benditas, alguien sin perfil y la mesera desactivada.
