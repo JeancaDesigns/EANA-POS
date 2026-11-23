@@ -1097,6 +1097,13 @@ export default function CajeroHome() {
                 </div>
               </div>
 
+              {cobrarOrder.comentario && (
+                <div className="rounded-2xl bg-zinc-50 border border-zinc-200 p-4 text-sm text-zinc-700">
+                  <p className="text-xs font-bold text-zinc-500 uppercase tracking-wider mb-1">Comentarios</p>
+                  <p className="whitespace-pre-line">{cobrarOrder.comentario}</p>
+                </div>
+              )}
+
               {/* Pedido web: cómo dijo el cliente que pagaría, propina e indicaciones */}
               {esWeb(cobrarOrder) && (() => {
                 const web = pagoDeclarado(cobrarOrder, orderTotal(cobrarOrder, deliveryFee))

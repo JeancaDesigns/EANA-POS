@@ -7,6 +7,7 @@ import { ofrecerImpresion, abrirCajon, hayCajon } from '../../utils/imprimir'
 import { cierreCaja } from '../../utils/tickets'
 import { ACTIVE_ORDER_STATUSES, nombreMesa } from '../../utils/mesas'
 import { etiquetaPedido, esWeb } from '../../utils/pedidoWeb'
+import { orderTotal, pendienteDePago } from '../../utils/totales'
 
 export default function CajaPanel() {
   const user = useAuthStore((s) => s.user)
@@ -27,6 +28,9 @@ export default function CajaPanel() {
   // Propinas (no son venta): las de efectivo quedan en el cajón; se muestran aparte para repartir
   const [tipsCash, setTipsCash] = useState(0)
   const [tipsTransfer, setTipsTransfer] = useState(0)
+  // Lo que falta por cobrar de los pedidos abiertos (para "¿Cómo va el día?")
+  const [porCobrar, setPorCobrar] = useState(0)
+  const [verDia, setVerDia] = useState(false)
 
   const restaurantId = user?.restaurant_id
   const { tick, recargar, terminado } = useRecarga()
@@ -49,7 +53,7 @@ export default function CajaPanel() {
 
       // Movimientos y ventas desde la hora real de apertura (no medianoche).
       // payments.cash / transfer ya traen los descuentos; al cajón solo entra el efectivo.
-      const [movRes, payRes, histRes] = await Promise.all([
+      const [movRes, payRes, histRes, abiertosRes] = await Promise.all([
         register
           ? supabase.from('cash_movements').select('*').eq('register_id', register.id).order('created_at', { ascending: false })
           : Promise.resolve({ data: [] }),
@@ -57,9 +61,13 @@ export default function CajaPanel() {
           ? supabase.from('payments').select('cash, transfer, tip_cash, tip_transfer').eq('restaurant_id', restaurantId).eq('voided', false).gte('created_at', register.created_at)
           : Promise.resolve({ data: [] }),
         supabase.from('cash_registers').select('*').eq('restaurant_id', restaurantId).order('created_at', { ascending: false }).limit(10),
+        register
+          ? supabase.from('orders').select('*, items:order_items(*, product:products(name, price)), pagos:payments(total, abono, voided)')
+            .eq('restaurant_id', restaurantId).in('status', ACTIVE_ORDER_STATUSES)
+          : Promise.resolve({ data: [] }),
       ])
       if (!vivo) return
-      for (const r of [movRes, payRes, histRes]) if (r.error) console.error(r.error)
+      for (const r of [movRes, payRes, histRes, abiertosRes]) if (r.error) console.error(r.error)
 
       if (!error) setCashRegister(register)
       setMovements(movRes.data || [])
@@ -68,6 +76,10 @@ export default function CajaPanel() {
       setTipsCash((payRes.data || []).reduce((sum, p) => sum + Number(p.tip_cash || 0), 0))
       setTipsTransfer((payRes.data || []).reduce((sum, p) => sum + Number(p.tip_transfer || 0), 0))
       if (!histRes.error) setHistory(histRes.data || [])
+      // Igual que la caja: menos lo ya pagado por producto y lo abonado (eso ya está en los pagos)
+      setPorCobrar((abiertosRes.data || []).reduce((t, { pagos, ...o }) => t + orderTotal(pendienteDePago({
+        ...o, abonado: (pagos || []).filter(p => p.abono && !p.voided).reduce((a, p) => a + Number(p.total || 0), 0),
+      })), 0))
     }
 
     cargar().finally(() => { if (vivo) { setLoading(false); terminado() } })
@@ -268,6 +280,39 @@ export default function CajaPanel() {
                 <div className="flex justify-between"><dt className="text-zinc-500">Propinas para repartir <span className="text-zinc-400">(efectivo {money(tipsCash)} · transf. {money(tipsTransfer)})</span></dt><dd className="font-mono font-semibold text-zinc-800 tabular">{money(tipsCash + tipsTransfer)}</dd></div>
               </dl>
             </div>
+
+            {/* ¿Cómo va el día? (oculto hasta tocarlo) */}
+            {(() => {
+              const cajon = computedExpected - Number(cashRegister.opening_amount || 0)
+              const transf = transferSales + tipsTransfer
+              const filas = [
+                ['Cajón', 'sin la base', cajon],
+                ['Transferencias', '', transf],
+                ['Por cobrar', 'pedidos abiertos', porCobrar],
+              ]
+              return (
+                <button type="button" onClick={() => setVerDia(v => !v)} aria-expanded={verDia}
+                  className="text-left bg-surface border border-zinc-200 rounded-2xl shadow-card p-5 flex flex-col gap-3 hover:border-zinc-300 transition-colors">
+                  <span className="flex items-center justify-between gap-3">
+                    <span className="text-xs font-bold text-zinc-500 uppercase tracking-wider">¿Cómo va el día?</span>
+                    <span className="text-xs font-semibold text-[var(--brand)]">{verDia ? 'Ocultar' : 'Toca para ver'}</span>
+                  </span>
+                  <span className={`flex flex-col gap-2 text-sm transition-[filter] duration-300 ${verDia ? '' : 'blur-md select-none'}`} aria-hidden={!verDia}>
+                    {filas.map(([t, n, v]) => (
+                      <span key={t} className="flex justify-between">
+                        <span className="text-zinc-500">{t}{n && <span className="text-zinc-400"> ({n})</span>}</span>
+                        <span className="font-mono font-semibold text-zinc-800 tabular">{money(v)}</span>
+                      </span>
+                    ))}
+                    <span className="flex justify-between items-baseline pt-2 mt-1 border-t border-zinc-200">
+                      <span className="font-bold text-zinc-700">Total</span>
+                      <span className="font-mono text-2xl font-semibold text-zinc-900 tabular">{money(cajon + transf + porCobrar)}</span>
+                    </span>
+                    <span className="text-xs text-zinc-400">Incluye propinas y movimientos manuales del cajón.</span>
+                  </span>
+                </button>
+              )
+            })()}
 
             {/* Movimientos */}
             <section aria-label="Movimientos" className="bg-surface border border-zinc-200 rounded-2xl shadow-card overflow-hidden">
