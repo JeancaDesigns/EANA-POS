@@ -31,6 +31,8 @@ export default function CajaPanel() {
   // Lo que falta por cobrar de los pedidos abiertos (para "¿Cómo va el día?")
   const [porCobrar, setPorCobrar] = useState(0)
   const [verDia, setVerDia] = useState(false)
+  // Configuración › Caja: ¿la justificación del descuadre es obligatoria?
+  const [justificarObligatorio, setJustificarObligatorio] = useState(true)
 
   const restaurantId = user?.restaurant_id
   const { tick, recargar, terminado } = useRecarga()
@@ -53,7 +55,7 @@ export default function CajaPanel() {
 
       // Movimientos y ventas desde la hora real de apertura (no medianoche).
       // payments.cash / transfer ya traen los descuentos; al cajón solo entra el efectivo.
-      const [movRes, payRes, histRes, abiertosRes] = await Promise.all([
+      const [movRes, payRes, histRes, abiertosRes, restRes] = await Promise.all([
         register
           ? supabase.from('cash_movements').select('*').eq('register_id', register.id).order('created_at', { ascending: false })
           : Promise.resolve({ data: [] }),
@@ -65,8 +67,10 @@ export default function CajaPanel() {
           ? supabase.from('orders').select('*, items:order_items(*, product:products(name, price)), pagos:payments(total, abono, voided)')
             .eq('restaurant_id', restaurantId).in('status', ACTIVE_ORDER_STATUSES)
           : Promise.resolve({ data: [] }),
+        supabase.from('restaurants').select('justificar_descuadre').eq('id', restaurantId).maybeSingle(),
       ])
       if (!vivo) return
+      setJustificarObligatorio(restRes.data?.justificar_descuadre !== false)
       for (const r of [movRes, payRes, histRes, abiertosRes]) if (r.error) console.error(r.error)
 
       if (!error) setCashRegister(register)
@@ -149,7 +153,7 @@ export default function CajaPanel() {
     const expectedFinal = computedExpected
 
     const difference = counted - expectedFinal
-    if (difference !== 0 && justificacion.trim().length < 5) {
+    if (difference !== 0 && justificarObligatorio && justificacion.trim().length < 5) {
       avisar('La caja no cuadra: escribe por qué (ej.: un pago en efectivo llegó por Nequi, se pagó un domicilio…). Si fue un pago mal marcado, corrígelo en Caja › Historial de hoy › Corregir.', { titulo: 'Falta la justificación' })
       return
     }
@@ -371,7 +375,7 @@ export default function CajaPanel() {
               </div>
               {diff != null && diff !== 0 && (
                 <label className="flex flex-col gap-1.5">
-                  <span className="text-sm font-bold text-zinc-700">¿Por qué no cuadra? <span className="font-normal text-zinc-500">(obligatorio, llega en el correo del cierre)</span></span>
+                  <span className="text-sm font-bold text-zinc-700">¿Por qué no cuadra? <span className="font-normal text-zinc-500">({justificarObligatorio ? 'obligatorio' : 'opcional'}, llega en el correo del cierre)</span></span>
                   <textarea value={justificacion} onChange={e => setJustificacion(e.target.value)} rows={2}
                     placeholder="Ej.: un pago de $20.000 se marcó en efectivo pero llegó por Nequi"
                     className={`${field} h-auto py-2.5`} />
