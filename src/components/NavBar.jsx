@@ -21,6 +21,8 @@ const ROLE_TABS = {
   mesero: ['mesero', 'cocina', 'turno'],
   cocina: ['cocina', 'turno'],
   domiciliario: ['domiciliario', 'turno'],
+  // El dev ve lo mismo que un admin en cualquier restaurante (sin marcar turno: no es del personal)
+  dev: ['mesero', 'caja', 'cocina', 'domiciliario', 'compras', 'admin'],
 }
 
 export default function NavBar() {
