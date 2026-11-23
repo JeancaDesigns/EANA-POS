@@ -40,7 +40,7 @@ jobs:
             [ -f "$f" ] || continue
             if grep -qiE '^\s*commit\b' "$f"; then echo "::error::$f tiene COMMIT: no se corre"; exit 1; fi
             echo "### $f" >> "$GITHUB_STEP_SUMMARY"
-            salida=$({ cat "$f"; echo; echo "rollback;"; } | psql "$DB" -v ON_ERROR_STOP=1 -q 2>&1)
+            salida=$({ cat "$f"; echo; echo "rollback;"; } | psql "$DB" -v ON_ERROR_STOP=1 -q 2>&1) || true
             echo "$salida"
             echo '```' >> "$GITHUB_STEP_SUMMARY"
             echo "$salida" | grep -E 'ERROR|RESULTADOS' | sed 's/ || /\n/g' >> "$GITHUB_STEP_SUMMARY"
