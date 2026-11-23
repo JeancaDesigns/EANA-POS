@@ -121,21 +121,130 @@ revoke all on function public.current_profile(), public._puede_entrar(uuid), pub
 revoke all on function public.current_restaurant_id(), public.is_dev(), public.mis_roles() from public, anon;
 grant execute on function public.current_restaurant_id(), public.is_dev(), public.mis_roles() to authenticated;
 
--- es_del_restaurante() y puede() (de 20261123002900) se vuelven funciones SQL simples, sin
--- SECURITY DEFINER ni SET: así Postgres las "inlinea" en cada política y calcula
--- current_restaurant_id(), is_dev() y mis_roles() UNA vez por consulta, no por fila.
-create or replace function public.es_del_restaurante(rid uuid)
-returns boolean
-language sql stable
-as $$ select (select public.is_dev()) or rid = (select public.current_restaurant_id()) $$;
-
-create or replace function public.puede(rid uuid, variadic r text[])
-returns boolean
-language sql stable
-as $$
-  select (select public.is_dev())
-    or (rid = (select public.current_restaurant_id()) and (select public.mis_roles()) && r)
-$$;
+-- ── Políticas de 20261123002900 reescritas para que sean rápidas ─────────────
+-- Mismas reglas, pero sin pasar la columna por una función: con "(select f())" Postgres
+-- calcula el restaurante, is_dev() y los roles UNA vez por consulta. Antes se calculaban por
+-- fila (contar las líneas de Benditas tardaba ~1,8 s).
+drop policy if exists orders_personal on public.orders;
+create policy orders_personal on public.orders for all to authenticated
+  using ((select public.is_dev()) or restaurant_id = (select public.current_restaurant_id()))
+  with check ((select public.is_dev()) or restaurant_id = (select public.current_restaurant_id()));
+drop policy if exists order_items_personal on public.order_items;
+create policy order_items_personal on public.order_items for all to authenticated
+  using (order_id in (select x.id from public.orders x where ((select public.is_dev()) or x.restaurant_id = (select public.current_restaurant_id()))))
+  with check (order_id in (select x.id from public.orders x where ((select public.is_dev()) or x.restaurant_id = (select public.current_restaurant_id()))));
+drop policy if exists tables_ver on public.tables;
+create policy tables_ver on public.tables for select to authenticated
+  using ((select public.is_dev()) or restaurant_id = (select public.current_restaurant_id()));
+drop policy if exists tables_estado on public.tables;
+create policy tables_estado on public.tables for update to authenticated
+  using ((select public.is_dev()) or restaurant_id = (select public.current_restaurant_id()))
+  with check ((select public.is_dev()) or restaurant_id = (select public.current_restaurant_id()));
+drop policy if exists tables_crear on public.tables;
+create policy tables_crear on public.tables for insert to authenticated
+  with check ((select public.is_dev()) or (restaurant_id = (select public.current_restaurant_id()) and (select public.mis_roles()) && array['admin']::text[]));
+drop policy if exists tables_borrar on public.tables;
+create policy tables_borrar on public.tables for delete to authenticated
+  using ((select public.is_dev()) or (restaurant_id = (select public.current_restaurant_id()) and (select public.mis_roles()) && array['admin']::text[]));
+drop policy if exists products_ver on public.products;
+create policy products_ver on public.products for select to authenticated
+  using ((select public.is_dev()) or restaurant_id = (select public.current_restaurant_id()));
+drop policy if exists products_admin on public.products;
+create policy products_admin on public.products for all to authenticated
+  using ((select public.is_dev()) or (restaurant_id = (select public.current_restaurant_id()) and (select public.mis_roles()) && array['admin']::text[]))
+  with check ((select public.is_dev()) or (restaurant_id = (select public.current_restaurant_id()) and (select public.mis_roles()) && array['admin']::text[]));
+drop policy if exists categories_ver on public.categories;
+create policy categories_ver on public.categories for select to authenticated
+  using ((select public.is_dev()) or restaurant_id = (select public.current_restaurant_id()));
+drop policy if exists categories_admin on public.categories;
+create policy categories_admin on public.categories for all to authenticated
+  using ((select public.is_dev()) or (restaurant_id = (select public.current_restaurant_id()) and (select public.mis_roles()) && array['admin']::text[]))
+  with check ((select public.is_dev()) or (restaurant_id = (select public.current_restaurant_id()) and (select public.mis_roles()) && array['admin']::text[]));
+drop policy if exists zones_ver on public.zones;
+create policy zones_ver on public.zones for select to authenticated
+  using ((select public.is_dev()) or restaurant_id = (select public.current_restaurant_id()));
+drop policy if exists zones_admin on public.zones;
+create policy zones_admin on public.zones for all to authenticated
+  using ((select public.is_dev()) or (restaurant_id = (select public.current_restaurant_id()) and (select public.mis_roles()) && array['admin']::text[]))
+  with check ((select public.is_dev()) or (restaurant_id = (select public.current_restaurant_id()) and (select public.mis_roles()) && array['admin']::text[]));
+drop policy if exists recipes_ver on public.recipes;
+create policy recipes_ver on public.recipes for select to authenticated
+  using ((select public.is_dev()) or restaurant_id = (select public.current_restaurant_id()));
+drop policy if exists recipes_admin on public.recipes;
+create policy recipes_admin on public.recipes for all to authenticated
+  using ((select public.is_dev()) or (restaurant_id = (select public.current_restaurant_id()) and (select public.mis_roles()) && array['admin']::text[]))
+  with check ((select public.is_dev()) or (restaurant_id = (select public.current_restaurant_id()) and (select public.mis_roles()) && array['admin']::text[]));
+drop policy if exists recipe_items_ver on public.recipe_items;
+create policy recipe_items_ver on public.recipe_items for select to authenticated
+  using (recipe_id in (select x.id from public.recipes x where ((select public.is_dev()) or x.restaurant_id = (select public.current_restaurant_id()))));
+drop policy if exists recipe_items_admin on public.recipe_items;
+create policy recipe_items_admin on public.recipe_items for all to authenticated
+  using (recipe_id in (select x.id from public.recipes x where ((select public.is_dev()) or (x.restaurant_id = (select public.current_restaurant_id()) and (select public.mis_roles()) && array['admin']::text[]))))
+  with check (recipe_id in (select x.id from public.recipes x where ((select public.is_dev()) or (x.restaurant_id = (select public.current_restaurant_id()) and (select public.mis_roles()) && array['admin']::text[]))));
+drop policy if exists inventory_items_ver on public.inventory_items;
+create policy inventory_items_ver on public.inventory_items for select to authenticated
+  using ((select public.is_dev()) or restaurant_id = (select public.current_restaurant_id()));
+drop policy if exists inventory_items_descontar on public.inventory_items;
+create policy inventory_items_descontar on public.inventory_items for update to authenticated
+  using ((select public.is_dev()) or restaurant_id = (select public.current_restaurant_id()))
+  with check ((select public.is_dev()) or restaurant_id = (select public.current_restaurant_id()));
+drop policy if exists inventory_items_crear on public.inventory_items;
+create policy inventory_items_crear on public.inventory_items for insert to authenticated
+  with check ((select public.is_dev()) or (restaurant_id = (select public.current_restaurant_id()) and (select public.mis_roles()) && array['admin']::text[]));
+drop policy if exists inventory_items_borrar on public.inventory_items;
+create policy inventory_items_borrar on public.inventory_items for delete to authenticated
+  using ((select public.is_dev()) or (restaurant_id = (select public.current_restaurant_id()) and (select public.mis_roles()) && array['admin']::text[]));
+drop policy if exists inventory_movements_ver on public.inventory_movements;
+create policy inventory_movements_ver on public.inventory_movements for select to authenticated
+  using (item_id in (select x.id from public.inventory_items x where ((select public.is_dev()) or x.restaurant_id = (select public.current_restaurant_id()))));
+drop policy if exists inventory_movements_registrar on public.inventory_movements;
+create policy inventory_movements_registrar on public.inventory_movements for insert to authenticated
+  with check (item_id in (select x.id from public.inventory_items x where ((select public.is_dev()) or x.restaurant_id = (select public.current_restaurant_id()))));
+drop policy if exists inventory_movements_admin_editar on public.inventory_movements;
+create policy inventory_movements_admin_editar on public.inventory_movements for update to authenticated
+  using (item_id in (select x.id from public.inventory_items x where ((select public.is_dev()) or (x.restaurant_id = (select public.current_restaurant_id()) and (select public.mis_roles()) && array['admin']::text[]))))
+  with check (item_id in (select x.id from public.inventory_items x where ((select public.is_dev()) or (x.restaurant_id = (select public.current_restaurant_id()) and (select public.mis_roles()) && array['admin']::text[]))));
+drop policy if exists inventory_movements_admin_borrar on public.inventory_movements;
+create policy inventory_movements_admin_borrar on public.inventory_movements for delete to authenticated
+  using (item_id in (select x.id from public.inventory_items x where ((select public.is_dev()) or (x.restaurant_id = (select public.current_restaurant_id()) and (select public.mis_roles()) && array['admin']::text[]))));
+drop policy if exists cash_registers_ver on public.cash_registers;
+create policy cash_registers_ver on public.cash_registers for select to authenticated
+  using ((select public.is_dev()) or restaurant_id = (select public.current_restaurant_id()));
+drop policy if exists cash_registers_caja on public.cash_registers;
+create policy cash_registers_caja on public.cash_registers for all to authenticated
+  using ((select public.is_dev()) or (restaurant_id = (select public.current_restaurant_id()) and (select public.mis_roles()) && array['admin', 'cajero']::text[]))
+  with check ((select public.is_dev()) or (restaurant_id = (select public.current_restaurant_id()) and (select public.mis_roles()) && array['admin', 'cajero']::text[]));
+drop policy if exists cash_movements_ver on public.cash_movements;
+create policy cash_movements_ver on public.cash_movements for select to authenticated
+  using (register_id in (select x.id from public.cash_registers x where ((select public.is_dev()) or x.restaurant_id = (select public.current_restaurant_id()))));
+drop policy if exists cash_movements_caja on public.cash_movements;
+create policy cash_movements_caja on public.cash_movements for all to authenticated
+  using (register_id in (select x.id from public.cash_registers x where ((select public.is_dev()) or (x.restaurant_id = (select public.current_restaurant_id()) and (select public.mis_roles()) && array['admin', 'cajero']::text[]))))
+  with check (register_id in (select x.id from public.cash_registers x where ((select public.is_dev()) or (x.restaurant_id = (select public.current_restaurant_id()) and (select public.mis_roles()) && array['admin', 'cajero']::text[]))));
+drop policy if exists payments_select on public.payments;
+create policy payments_select on public.payments for select to authenticated
+  using ((select public.is_dev()) or restaurant_id = (select public.current_restaurant_id()));
+drop policy if exists payments_insert on public.payments;
+create policy payments_insert on public.payments for insert to authenticated
+  with check ((select public.is_dev()) or (restaurant_id = (select public.current_restaurant_id()) and (select public.mis_roles()) && array['admin', 'cajero']::text[]));
+drop policy if exists payments_update on public.payments;
+create policy payments_update on public.payments for update to authenticated
+  using ((select public.is_dev()) or (restaurant_id = (select public.current_restaurant_id()) and (select public.mis_roles()) && array['admin', 'cajero']::text[]))
+  with check ((select public.is_dev()) or (restaurant_id = (select public.current_restaurant_id()) and (select public.mis_roles()) && array['admin', 'cajero']::text[]));
+drop policy if exists debtors_ver on public.debtors;
+create policy debtors_ver on public.debtors for select to authenticated
+  using ((select public.is_dev()) or restaurant_id = (select public.current_restaurant_id()));
+drop policy if exists debtors_caja on public.debtors;
+create policy debtors_caja on public.debtors for all to authenticated
+  using ((select public.is_dev()) or (restaurant_id = (select public.current_restaurant_id()) and (select public.mis_roles()) && array['admin', 'cajero']::text[]))
+  with check ((select public.is_dev()) or (restaurant_id = (select public.current_restaurant_id()) and (select public.mis_roles()) && array['admin', 'cajero']::text[]));
+drop policy if exists debt_movements_ver on public.debt_movements;
+create policy debt_movements_ver on public.debt_movements for select to authenticated
+  using (debtor_id in (select x.id from public.debtors x where ((select public.is_dev()) or x.restaurant_id = (select public.current_restaurant_id()))));
+drop policy if exists debt_movements_caja on public.debt_movements;
+create policy debt_movements_caja on public.debt_movements for all to authenticated
+  using (debtor_id in (select x.id from public.debtors x where ((select public.is_dev()) or (x.restaurant_id = (select public.current_restaurant_id()) and (select public.mis_roles()) && array['admin', 'cajero']::text[]))))
+  with check (debtor_id in (select x.id from public.debtors x where ((select public.is_dev()) or (x.restaurant_id = (select public.current_restaurant_id()) and (select public.mis_roles()) && array['admin', 'cajero']::text[]))));
 
 -- ── RPC para la app ──────────────────────────────────────────────────────────
 -- Perfil con el que trabaja ahora (la app lo usa en vez de leer users directo)
