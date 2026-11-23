@@ -31,6 +31,7 @@ export default function ConfigPanel() {
     address: '',
     instagram: '',
     ticket_message: '',
+    justificar_descuadre: true,
   })
 
   const restaurantId = user?.restaurant_id
@@ -54,6 +55,7 @@ export default function ConfigPanel() {
         address: data.address || '',
         instagram: data.instagram || '',
         ticket_message: data.ticket_message || '',
+        justificar_descuadre: data.justificar_descuadre !== false,
       })
     }
     fetch()
@@ -80,6 +82,7 @@ export default function ConfigPanel() {
         address: form.address.trim() || null,
         instagram: form.instagram.trim().replace(/^@/, '') || null,
         ticket_message: form.ticket_message.trim() || null,
+        justificar_descuadre: form.justificar_descuadre,
       })
       .eq('id', user.restaurant_id)
       .select('id')
@@ -135,6 +138,18 @@ export default function ConfigPanel() {
         <label className="flex flex-col gap-1.5">
           <span className="text-sm font-bold text-zinc-700">Mensaje al pie <span className="font-normal text-zinc-500">(opcional)</span></span>
           <input value={form.ticket_message} onChange={set('ticket_message')} placeholder="¡Gracias por su compra!" maxLength={80} className={field} />
+        </label>
+      </Section>
+
+      <Section title="Caja" desc="Al cerrar la caja con diferencia (sobra o falta plata).">
+        <label className="flex items-start gap-3 cursor-pointer">
+          <input type="checkbox" checked={form.justificar_descuadre}
+            onChange={e => setForm(p => ({ ...p, justificar_descuadre: e.target.checked }))}
+            className="mt-0.5 w-5 h-5 accent-[var(--brand)]" />
+          <span className="flex flex-col">
+            <span className="text-sm font-bold text-zinc-700">Pedir justificación si la caja no cuadra</span>
+            <span className="text-xs text-zinc-500">Si está apagado, el espacio sale igual pero no es obligatorio.</span>
+          </span>
         </label>
       </Section>
 
