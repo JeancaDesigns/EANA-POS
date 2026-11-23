@@ -1,13 +1,14 @@
 import { LogoJeanca } from './MarcaJeanca'
 import { useState, useEffect } from 'react'
 import { useOnlineStatus } from '../hooks/useOnlineStatus'
-import { useAuthStore, signOutAndClear, restauranteTicket } from '../store/authStore'
+import { useAuthStore, signOutAndClear, restauranteTicket, cambiarRestaurante } from '../store/authStore'
+import { supabase } from '../supabaseClient'
 import { db } from '../db/localDB'
 import DebtPanel from './DebtPanel'
 import ReportsPanel from './ReportsPanel'
 import { useNavigate } from 'react-router-dom'
-import { LogOut, Wifi, WifiOff, X, CreditCard, BarChart3, Wrench, ChevronRight } from 'lucide-react'
-import { confirmar } from '../utils/dialogo'
+import { LogOut, Wifi, WifiOff, X, CreditCard, BarChart3, Wrench, ChevronRight, Store } from 'lucide-react'
+import { confirmar, avisar } from '../utils/dialogo'
 import Selector from './Selector'
 import { getPreferenciasImpresion, setPreferenciasImpresion, imprimirHTML } from '../utils/imprimir'
 import { paginaPrueba } from '../utils/tickets'
@@ -26,6 +27,31 @@ export default function StatusDrawer() {
   const cambiarImpresion = cambios => setImpresion(setPreferenciasImpresion(cambios))
   const isAdminOrCajero = user?.roles?.some(r => ['admin', 'cajero', 'dev'].includes(r))
   const isAdminOrDev = user?.roles?.some(r => ['admin', 'dev'].includes(r))
+  const { slug: slugActual } = useAuthStore()
+  // Otros restaurantes donde esta cuenta puede trabajar (el dev: todos)
+  const [otros, setOtros] = useState([])
+  const [cambiando, setCambiando] = useState(null)
+  useEffect(() => {
+    if (!open || !user) return
+    let vivo = true
+    const consulta = isDev
+      ? supabase.from('restaurants').select('id, name, slug').order('name')
+      : supabase.rpc('mis_restaurantes')
+    consulta.then(({ data }) => { if (vivo) setOtros((data || []).filter(r => r.slug !== slugActual)) })
+    return () => { vivo = false }
+  }, [open, user, isDev, slugActual])
+
+  async function irARestaurante(r) {
+    setCambiando(r.slug)
+    try {
+      await cambiarRestaurante(r.slug)
+      setOpen(false)
+      navigate(`/${r.slug}`)
+    } catch (e) {
+      avisar('No se pudo entrar a ' + r.name + (e?.message ? `: ${e.message}` : ''))
+    }
+    setCambiando(null)
+  }
 
   // Al cambiar la conexión (estado derivado, sin efecto): se abre si se va,
   // y muestra "conexión restablecida" unos segundos cuando vuelve
@@ -241,6 +267,21 @@ export default function StatusDrawer() {
               Imprimir página de prueba
             </button>
           </div>
+          )}
+
+          {/* Otros restaurantes de esta cuenta */}
+          {otros.length > 0 && (
+            <div className="flex flex-col gap-1">
+              <p className="text-xs font-bold text-zinc-500 uppercase tracking-wider mb-1">Cambiar de restaurante</p>
+              {otros.map(r => (
+                <button key={r.slug} onClick={() => irARestaurante(r)} disabled={!!cambiando || !isOnline} className={`${menuItem} disabled:opacity-50`}>
+                  <Store size={18} className="text-zinc-500" />
+                  <span className="flex-1 text-left truncate">{r.name}</span>
+                  {r.roles && <span className="text-xs text-zinc-400 capitalize truncate max-w-[40%]">{r.roles.join(' · ')}</span>}
+                  {cambiando === r.slug ? <span className="text-xs text-zinc-500">Entrando…</span> : <ChevronRight size={16} className="text-zinc-400" />}
+                </button>
+              ))}
+            </div>
           )}
 
           {/* Versión del sistema, para saber si se está viendo la última publicación */}

@@ -23,7 +23,8 @@ export default function DevConfig() {
         const { data: profile } = await supabase
           .from('users').select('*')
           .eq('auth_user_id', session.user.id)
-          .maybeSingle()
+          .contains('roles', ['dev']).eq('active', true)
+          .limit(1).maybeSingle()
         if (vivo && profile?.roles?.includes('dev')) setDevUser(profile)
       }
       if (vivo) setCheckingSession(false)
@@ -80,7 +81,7 @@ function IngresoDev({ onEntrar }) {
       setEntrando(false)
       return
     }
-    const { data: profile } = await supabase.from('users').select('*').eq('auth_user_id', data.user.id).maybeSingle()
+    const { data: profile } = await supabase.from('users').select('*').eq('auth_user_id', data.user.id).contains('roles', ['dev']).eq('active', true).limit(1).maybeSingle()
     if (!profile?.roles?.includes('dev')) {
       setError('Este usuario no tiene acceso al panel dev')
       await supabase.auth.signOut()

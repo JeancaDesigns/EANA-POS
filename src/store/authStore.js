@@ -1,16 +1,14 @@
 import { create } from 'zustand'
-import { supabase } from '../supabaseClient'
+import { supabase, fijarRestaurante } from '../supabaseClient'
 import { clearLocalCache } from '../db/cacheHelpers'
 
-// Busca el perfil por auth_user_id. Los perfiles creados por la primera versión del
-// panel de usuarios quedaron con auth_user_id = NULL: para esos se usa el email, pero
-// solo si la fila no está vinculada a otra cuenta.
+// Perfil con el que se trabaja en el restaurante de este equipo (una cuenta puede tener una
+// membresía por restaurante: la base de datos elige la del restaurante actual, ver mi_perfil()).
+// Los perfiles creados por la primera versión del panel de usuarios quedaron con
+// auth_user_id = NULL: para esos se usa el email, pero solo si la fila no está vinculada a otra cuenta.
 // Si la consulta falla (sin conexión) lanza el error: "no se pudo saber" no es "no existe".
 export async function fetchProfile(authUser) {
-  const { data: byId, error } = await supabase
-    .from('users').select('*')
-    .eq('auth_user_id', authUser.id)
-    .maybeSingle()
+  const { data: byId, error } = await supabase.rpc('mi_perfil')
   if (error) throw error
   if (byId) return byId
 
@@ -41,6 +39,7 @@ function leerSesion(authId) {
 // Cierra sesión y borra los datos cacheados del dispositivo (no la cola pendiente)
 export async function signOutAndClear() {
   try { sessionStorage.removeItem('dev-restaurant-id'); localStorage.removeItem(KEY_SESION) } catch { /* sin storage */ }
+  fijarRestaurante(null)
   await supabase.auth.signOut()
   await clearLocalCache()
   useAuthStore.getState().clearUser()
@@ -78,12 +77,8 @@ export const useAuthStore = create((set) => ({
         return
       }
 
-      // Dev que entró a otro restaurante: mantener ese restaurante al recargar
-      if (userData?.roles?.includes('dev')) {
-        let devRestaurantId = null
-        try { devRestaurantId = sessionStorage.getItem('dev-restaurant-id') } catch { /* sin storage */ }
-        if (devRestaurantId) userData = { ...userData, restaurant_id: devRestaurantId }
-      }
+      // El restaurante que la base de datos confirmó (puede no ser el guardado si ya no tiene acceso)
+      if (userData?.restaurant_id) fijarRestaurante(userData.restaurant_id)
 
       let slug = null
       let modules = []
@@ -138,6 +133,16 @@ export const useAuthStore = create((set) => ({
     }
   }
 }))
+
+// Pasar a otro restaurante donde la cuenta tiene membresía (o cualquiera, si es dev).
+// La base de datos valida y devuelve el perfil de allá; luego se recarga la sesión.
+export async function cambiarRestaurante(slug) {
+  const { data: perfil, error } = await supabase.rpc('elegir_restaurante', { p_slug: slug })
+  if (error || !perfil) throw error || new Error('No se pudo entrar a ese restaurante')
+  fijarRestaurante(perfil.restaurant_id)
+  await useAuthStore.getState().init()
+  return perfil
+}
 
 // Datos del restaurante para el encabezado y el pie de los tickets impresos
 export function restauranteTicket() {

@@ -89,6 +89,8 @@ export default function UsuariosPanel() {
           ? 'Este email ya está registrado' : data.error)
         setSaving(false); return
       }
+      // Ya tenía cuenta en otro restaurante: se agregó aquí con su misma clave
+      if (data?.enlazada) avisar(`${form.email} ya tenía cuenta en otro restaurante: se agregó aquí y entra con su misma contraseña (la que escribiste no se usa).`, { titulo: 'Cuenta existente' })
     }
 
     setSaving(false); setShowForm(false); recargar()

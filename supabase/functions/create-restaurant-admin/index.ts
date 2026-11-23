@@ -33,7 +33,10 @@ Deno.serve(async (req) => {
       .from('users')
       .select('roles')
       .eq('auth_user_id', callerUser.id)
-      .single()
+      .eq('active', true)
+      .contains('roles', ['dev'])
+      .limit(1)
+      .maybeSingle()
 
     if (!callerProfile?.roles?.includes('dev')) {
       return new Response(JSON.stringify({ error: 'No autorizado' }), {

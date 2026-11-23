@@ -1,7 +1,7 @@
 import { FirmaJeanca } from '../components/MarcaJeanca'
 import { useState, useEffect } from 'react'
-import { supabase } from '../supabaseClient'
-import { useAuthStore, fetchProfile, signOutAndClear } from '../store/authStore'
+import { supabase, fijarRestaurante } from '../supabaseClient'
+import { useAuthStore, signOutAndClear } from '../store/authStore'
 import { useNavigate } from 'react-router-dom'
 import { useParams } from 'react-router-dom'
 
@@ -50,55 +50,18 @@ export default function Login() {
       return
     }
 
-    let profile
-    try {
-      profile = await fetchProfile(authData.user)
-    } catch {
-      setError('Sin conexión: no se pudo verificar tu usuario. Intenta de nuevo.')
+    // Entrar a ESTE restaurante: la base de datos revisa la membresía (o si es dev) y
+    // devuelve el perfil con el que va a trabajar aquí
+    const { data: profile, error: errorEntrada } = await supabase.rpc('elegir_restaurante', { p_slug: slug })
+    if (errorEntrada || !profile) {
+      const sinRed = !errorEntrada?.code && /fetch|network/i.test(errorEntrada?.message || '')
+      setError(sinRed ? 'Sin conexión: no se pudo verificar tu usuario. Intenta de nuevo.'
+        : errorEntrada?.code === '42501' ? errorEntrada.message : 'Perfil no encontrado')
       await supabase.auth.signOut()
       setLoading(false)
       return
     }
-
-    if (!profile) {
-      setError('Perfil no encontrado')
-      await supabase.auth.signOut()
-      setLoading(false)
-      return
-    }
-
-    if (!profile.active) {
-      setError('Usuario desactivado')
-      await supabase.auth.signOut()
-      setLoading(false)
-      return
-    }
-
-    const { data: restaurant } = await supabase
-      .from('restaurants')
-      .select('id, active')
-      .eq('slug', slug)
-      .single()
-
-    if (!restaurant || (profile.restaurant_id !== restaurant.id && !profile.roles.includes('dev'))) {
-      setError('Este usuario no existe en este restaurante')
-      await supabase.auth.signOut()
-      setLoading(false)
-      return
-    }
-
-    if (restaurant.active === false && !profile.roles.includes('dev')) {
-      setError('Este restaurante está desactivado. Contacta al soporte.')
-      await supabase.auth.signOut()
-      setLoading(false)
-      return
-    }
-
-    // El dev entra a cualquier restaurante: se recuerda cuál eligió para que al recargar
-    // la app no lo devuelva a su restaurante propio
-    try {
-      if (profile.roles.includes('dev')) sessionStorage.setItem('dev-restaurant-id', restaurant.id)
-    } catch { /* sin storage */ }
+    fijarRestaurante(profile.restaurant_id)
 
     // Carga completa de la sesión (perfil, restaurante, datos del ticket) y la deja guardada
     // en el equipo para poder recargar sin internet. Antes se cargaba a medias aquí y el

@@ -61,7 +61,7 @@ async function datosSemana(db: any, rid: string, desde: Date, hasta: Date) {
 
 function analizar(pagos: Fila[], lineas: Fila[], recetas: Record<string, Fila[]>, desde: Date) {
   const ventas = pagos.reduce((s, p) => s + Number(p.total || 0), 0)
-  const pedidos = new Set(pagos.map(p => p.order_id)).size
+  const pedidos = new Set(pagos.map((p: { roles?: string[] | null; restaurant_id?: string | null }) => p.order_id)).size
   const prod: Record<string, Fila> = {}, cat: Record<string, number> = {}
   const hora = Array(24).fill(0), dia = Array(7).fill(0)
   let costo = 0, conCosto = 0
@@ -95,7 +95,7 @@ function analizar(pagos: Fila[], lineas: Fila[], recetas: Record<string, Fila[]>
     propinas: pagos.reduce((s, p) => s + Number(p.tip_cash || 0) + Number(p.tip_transfer || 0), 0),
     unidades: Object.values(prod).reduce((s, p) => s + p.unidades, 0),
     top: Object.values(prod).sort((a, b) => b.unidades - a.unidades).slice(0, 15),
-    rentables: Object.values(prod).filter(p => p.conCosto).map(p => ({ ...p, ganancia: p.ingresos - p.costo })).sort((a, b) => b.ganancia - a.ganancia),
+    rentables: Object.values(prod).filter((p: { roles?: string[] | null; restaurant_id?: string | null }) => p.conCosto).map((p: { roles?: string[] | null; restaurant_id?: string | null }) => ({ ...p, ganancia: p.ingresos - p.costo })).sort((a, b) => b.ganancia - a.ganancia),
     totalLineas: Object.values(prod).reduce((s, p) => s + p.ingresos, 0),
     porDia, porHora: hora,
     categorias: Object.entries(cat).sort((a, b) => b[1] - a[1]),
@@ -196,11 +196,14 @@ Deno.serve(async req => {
     const jwt = req.headers.get('Authorization')?.replace('Bearer ', '')
     const { data: { user } } = await db.auth.getUser(jwt)
     if (!user) return json({ error: 'No autorizado' }, 401)
-    const { data: perfil } = await db.from('users').select('roles, restaurant_id, active').eq('auth_user_id', user.id).single()
-    const esDev = perfil?.roles?.includes('dev')
-    if (!perfil?.active || (!esDev && !perfil?.roles?.includes('admin'))) return json({ error: 'No autorizado' }, 403)
+    // Una cuenta puede tener una membresía por restaurante
+    const { data: perfiles } = await db.from('users').select('roles, restaurant_id').eq('auth_user_id', user.id).eq('active', true)
+    const esDev = (perfiles || []).some((p: { roles?: string[] | null; restaurant_id?: string | null }) => p.roles?.includes('dev'))
+    const deAdmin = (perfiles || []).filter((p: { roles?: string[] | null; restaurant_id?: string | null }) => p.roles?.includes('admin')).map((p: { roles?: string[] | null; restaurant_id?: string | null }) => p.restaurant_id)
+    if (!esDev && !deAdmin.length) return json({ error: 'No autorizado' }, 403)
     const { restaurant_id } = await req.json().catch(() => ({}))
-    const rid = esDev ? (restaurant_id || perfil.restaurant_id) : perfil.restaurant_id
+    const rid = esDev ? (restaurant_id || perfiles?.[0]?.restaurant_id)
+      : deAdmin.includes(restaurant_id) ? restaurant_id : deAdmin[0]
     const { data: r } = await db.from('restaurants').select('id, name, reporte_correo, logo_ticket_url').eq('id', rid).single()
     if (!r?.reporte_correo) return json({ error: 'Este restaurante no tiene correo para el reporte (Dev › Datos)' }, 400)
     return json(await reporteDe(db, r))
