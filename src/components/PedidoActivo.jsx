@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { ArrowLeft, Plus, Minus, X, StickyNote, Clock, ArrowRightLeft, Ban, Bike, Store, Printer, ChefHat, Receipt } from 'lucide-react'
+import { ArrowLeft, Plus, Minus, X, StickyNote, MessageSquare, Clock, ArrowRightLeft, Ban, Bike, Store, Printer, ChefHat, Receipt } from 'lucide-react'
 import { useActiveOrder } from '../hooks/useActiveOrder'
 import { useProducts } from '../hooks/useProducts'
 import { useOnlineStatus } from '../hooks/useOnlineStatus'
@@ -58,6 +58,9 @@ export default function PedidoActivo({ table, orderId = null, onClose, onCobrar 
   const [zonaSeleccionada, setZonaSeleccionada] = useState(null)
   const [moviendoMesa, setMoviendoMesa] = useState(false)
   const [variantModal, setVariantModal] = useState(null)
+  // Comentarios del pedido (orders.comentario): null = no se está editando
+  const [comentarioDraft, setComentarioDraft] = useState(null)
+  const [guardandoComentario, setGuardandoComentario] = useState(false)
   // Lo que aún no se confirma se guarda por PEDIDO (no por mesa): al cobrarlo o cancelarlo
   // desaparece con él y no le sale de residuo al siguiente cliente de esa mesa.
   useCartPersistence(order?.id ? `pendiente-nuevos-${order.id}` : null, newItems, setNewItems)
@@ -150,6 +153,22 @@ export default function PedidoActivo({ table, orderId = null, onClose, onCobrar 
     const { error } = await supabase.from('order_items').update({ note: note || null }).eq('id', itemId)
     if (error) { avisar('No se pudo guardar la nota: ' + error.message); return }
     setEditingNote(null)
+    refetch()
+  }
+
+  async function guardarComentario() {
+    if (!order || comentarioDraft === null) return
+    const texto = comentarioDraft.trim() || null
+    if (texto === (order.comentario || null)) { setComentarioDraft(null); return }
+    setGuardandoComentario(true)
+    if (!isOnline) {
+      await cambiarPedidoOffline(order, { comentario: texto })
+    } else {
+      const { error } = await supabase.from('orders').update({ comentario: texto }).eq('id', order.id)
+      if (error) { setGuardandoComentario(false); avisar('No se pudo guardar el comentario: ' + error.message); return }
+    }
+    setGuardandoComentario(false)
+    setComentarioDraft(null)
     refetch()
   }
 
@@ -389,6 +408,39 @@ export default function PedidoActivo({ table, orderId = null, onClose, onCobrar 
                   )
                 })}
               </ul>
+            )}
+          </section>
+        )}
+
+        {order && (
+          <section aria-label="Comentarios" className="flex flex-col gap-2">
+            <div className="flex items-center justify-between gap-2">
+              <h3 className="text-xs font-bold text-zinc-500 uppercase tracking-wider">Comentarios</h3>
+              {comentarioDraft === null && (
+                <button type="button" onClick={() => setComentarioDraft(order.comentario || '')}
+                  className="h-8 px-2.5 -mr-2 rounded-lg text-sm font-semibold text-[var(--brand-text)] hover:bg-[var(--brand-light)] flex items-center gap-1.5">
+                  <MessageSquare size={15} aria-hidden="true" />{order.comentario ? 'Editar' : 'Agregar'}
+                </button>
+              )}
+            </div>
+            {comentarioDraft !== null ? (
+              <div className="flex flex-col gap-2">
+                <textarea autoFocus rows={3} maxLength={2000} value={comentarioDraft} onChange={e => setComentarioDraft(e.target.value)}
+                  placeholder="Ej.: 1 ronda de 6 cervezas por Juan"
+                  className="w-full rounded-xl px-3.5 py-2.5 bg-surface border border-zinc-300 text-sm text-zinc-900 outline-none focus:border-[var(--brand)] focus:ring-4 focus:ring-[var(--brand-soft)] placeholder:text-zinc-400 resize-y" />
+                <div className="flex gap-2 justify-end">
+                  <button type="button" onClick={() => setComentarioDraft(null)} disabled={guardandoComentario}
+                    className="h-10 px-4 rounded-xl border border-zinc-300 text-sm font-semibold text-zinc-700 hover:bg-zinc-50">Cancelar</button>
+                  <button type="button" onClick={guardarComentario} disabled={guardandoComentario}
+                    className="h-10 px-4 rounded-xl bg-[var(--brand)] hover:bg-[var(--brand-hover)] text-white text-sm font-bold disabled:opacity-50">
+                    {guardandoComentario ? 'Guardando…' : 'Guardar'}
+                  </button>
+                </div>
+              </div>
+            ) : order.comentario ? (
+              <p className="whitespace-pre-line text-sm text-zinc-700 rounded-xl bg-zinc-50 border border-zinc-200 px-3.5 py-2.5">{order.comentario}</p>
+            ) : (
+              <p className="text-sm text-zinc-400">Sin comentarios</p>
             )}
           </section>
         )}

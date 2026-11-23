@@ -131,7 +131,7 @@ export default function TicketsPanel() {
   const q = query.trim().toLowerCase()
   const visible = orders
     .filter(o => statusFilter === 'all' || statusOf(o) === statusFilter)
-    .filter(o => !q || `${titleOf(o)} ${o.customer_name || ''} ${o.order_number || ''}`.toLowerCase().includes(q))
+    .filter(o => !q || `${titleOf(o)} ${o.customer_name || ''} ${o.order_number || ''} ${o.comentario || ''}`.toLowerCase().includes(q))
   const totalPaid = visible.filter(o => statusOf(o) === 'paid').reduce((sum, o) => sum + calculateTotal(o), 0)
 
   return (
@@ -179,6 +179,7 @@ export default function TicketsPanel() {
                         {new Date(order.created_at).toLocaleString('es-CO', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}
                         {order.order_number ? ` · #${String(order.order_number).padStart(3, '0')}` : ''}
                       </p>
+                      {order.comentario && <p className="text-xs text-zinc-600 truncate">💬 {order.comentario}</p>}
                     </div>
                     {/* En celular el estado va debajo del valor, para que la fecha quepa en una línea */}
                     <div className="shrink-0 flex flex-col-reverse sm:flex-row items-end sm:items-center gap-1 sm:gap-3">
@@ -227,6 +228,9 @@ export default function TicketsPanel() {
                   <div className="flex justify-between"><span className="text-[#555]">{TIPOS_MESA[tipoMesa(selectedOrder.table)]}</span><span className="font-medium">{selectedOrder.table?.number}</span></div>
                   <div className="flex justify-between"><span className="text-[#555]">Cliente</span><span className="font-medium">{selectedOrder.customer_name || 'General'}</span></div>
                   <div className="flex justify-between"><span className="text-[#555]">Estado</span><span className="font-medium">{STATUS[statusOf(selectedOrder)].label}</span></div>
+                  {selectedOrder.comentario && (
+                    <div className="flex flex-col gap-0.5 pt-1"><span className="text-[#555]">Comentarios</span><span className="font-medium whitespace-pre-line">{selectedOrder.comentario}</span></div>
+                  )}
                 </div>
                 <div className="border-t border-dashed border-[#bbb] my-4" />
                 <div className="flex flex-col gap-2.5">
