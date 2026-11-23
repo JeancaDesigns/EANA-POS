@@ -351,8 +351,9 @@ export default function PedidoActivo({ table, orderId = null, onClose, onCobrar 
               <p className="text-sm text-zinc-500 py-4">Sin productos</p>
             ) : (
               <ul className="flex flex-col divide-y divide-zinc-100">
-                {agruparLineas(activeItems).map(item => {
-                  const st = item.status === 'done' ? ITEM_STATUS.done : usaCocina() ? ITEM_STATUS.pending : ITEM_STATUS.pedido
+                {/* Sin cocina, "listo" solo significa que ya se cobró una parte: no separa la fila */}
+                {agruparLineas(activeItems, { conEstado: usaCocina() }).map(item => {
+                  const st = item.items.every(i => i.status === 'done') ? ITEM_STATUS.done : usaCocina() ? ITEM_STATUS.pending : ITEM_STATUS.pedido
                   const delta = item.items.reduce((s, i) => s + (listaAjustes.find(a => a.item.id === i.id)?.delta || 0), 0)
                   const cantidad = item.quantity + delta
                   return (
