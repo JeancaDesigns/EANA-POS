@@ -102,10 +102,12 @@ Deno.serve(async req => {
       const jwt = req.headers.get('Authorization')?.replace('Bearer ', '')
       const { data: { user } } = await db.auth.getUser(jwt)
       if (!user) return json({ error: 'No autorizado' }, 401)
-      const { data: perfil } = await db.from('users').select('roles, restaurant_id, active').eq('auth_user_id', user.id).single()
+      // Una cuenta puede tener una membresía por restaurante: vale si es dev o admin del de la caja
+      const { data: perfiles } = await db.from('users').select('roles, restaurant_id').eq('auth_user_id', user.id).eq('active', true)
       const { data: caja } = await db.from('cash_registers').select('restaurant_id').eq('id', register_id).single()
-      const esDev = perfil?.roles?.includes('dev')
-      if (!perfil?.active || (!esDev && !(perfil.roles?.includes('admin') && perfil.restaurant_id === caja?.restaurant_id))) return json({ error: 'No autorizado' }, 403)
+      const esDev = (perfiles || []).some((p: { roles?: string[] | null; restaurant_id?: string | null }) => p.roles?.includes('dev'))
+      const esAdmin = (perfiles || []).some((p: { roles?: string[] | null; restaurant_id?: string | null }) => p.roles?.includes('admin') && p.restaurant_id === caja?.restaurant_id)
+      if (!esDev && !esAdmin) return json({ error: 'No autorizado' }, 403)
     }
 
     const x = await resumen(db, register_id)

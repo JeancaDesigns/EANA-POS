@@ -35,20 +35,23 @@ Deno.serve(async (req) => {
     const { data: { user: callerUser } } = await supabaseAdmin.auth.getUser(jwt)
     if (!callerUser) return json({ error: 'No autorizado' }, 401)
 
+    // Una cuenta puede tener una membresía (fila de users) por restaurante. La clave es de
+    // toda la cuenta: un admin solo la cambia si esa persona trabaja en un restaurante donde
+    // él es admin y no es admin ni dev en NINGUNO (si no, podría entrar a otro restaurante).
     const { data: caller } = await supabaseAdmin
-      .from('users').select('roles, restaurant_id, active')
-      .eq('auth_user_id', callerUser.id).single()
+      .from('users').select('roles, restaurant_id')
+      .eq('auth_user_id', callerUser.id).eq('active', true)
 
     const { data: target } = await supabaseAdmin
       .from('users').select('restaurant_id, roles')
-      .eq('auth_user_id', user_id).single()
+      .eq('auth_user_id', user_id)
 
-    if (!caller?.active || !target) return json({ error: 'No autorizado' }, 403)
+    if (!caller?.length || !target?.length) return json({ error: 'No autorizado' }, 403)
 
-    const isDev = caller.roles?.includes('dev')
-    const isAdminSameRestaurant = caller.roles?.includes('admin')
-      && caller.restaurant_id === target.restaurant_id
-      && !target.roles?.some((r: string) => ['dev', 'admin'].includes(r))
+    const isDev = caller.some((c: { roles?: string[] | null; restaurant_id?: string | null }) => c.roles?.includes('dev'))
+    const adminDe = caller.filter((c: { roles?: string[] | null; restaurant_id?: string | null }) => c.roles?.includes('admin')).map((c: { roles?: string[] | null; restaurant_id?: string | null }) => c.restaurant_id)
+    const isAdminSameRestaurant = target.some((t: { roles?: string[] | null; restaurant_id?: string | null }) => adminDe.includes(t.restaurant_id))
+      && !target.some((t: { roles?: string[] | null; restaurant_id?: string | null }) => t.roles?.some((r: string) => ['dev', 'admin'].includes(r)))
     if (!isDev && !isAdminSameRestaurant) return json({ error: 'No autorizado' }, 403)
 
     const { error } = await supabaseAdmin.auth.admin.updateUserById(user_id, { password: new_password })

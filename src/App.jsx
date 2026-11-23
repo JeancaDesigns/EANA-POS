@@ -1,6 +1,6 @@
 import { Routes, Route, Navigate, useNavigate } from 'react-router-dom'
 import { useEffect, useState, useCallback } from 'react'
-import { useAuthStore, signOutAndClear } from './store/authStore'
+import { useAuthStore, signOutAndClear, cambiarRestaurante } from './store/authStore'
 import { useInactivityTimer } from './hooks/useInactivityTimer'
 import { useLocation, useParams } from 'react-router-dom'
 import { supabase } from './supabaseClient'
@@ -88,6 +88,18 @@ function RoleRedirect() {
   return <Navigate to={`/${slug}/login`} />
 }
 
+// ── El dev entra a otro restaurante desde su enlace ─────────────────────────
+function DevCambiaRestaurante({ slug, volverA }) {
+  const [error, setError] = useState(false)
+  useEffect(() => {
+    let vivo = true
+    cambiarRestaurante(slug).catch(() => { if (vivo) setError(true) })
+    return () => { vivo = false }
+  }, [slug])
+  if (error) return <Navigate to={`/${volverA}`} />
+  return <div className="min-h-screen bg-canvas" />
+}
+
 // ── ProtectedRoute ───────────────────────────────────────────────────────────
 function ProtectedRoute({ children, roles }) {
   const { user, slug: storeSlug, loading } = useAuthStore()
@@ -103,6 +115,9 @@ function ProtectedRoute({ children, roles }) {
   if (!storeSlug) return <div className="min-h-screen bg-canvas" />
 
   const isDev = user.roles.includes('dev')
+
+  // El dev abrió el enlace de otro restaurante: pasarse a ese (la base de datos lo confirma)
+  if (isDev && storeSlug !== urlSlug) return <DevCambiaRestaurante slug={urlSlug} volverA={storeSlug} />
 
   if (!isDev && storeSlug !== urlSlug) {
     return <Navigate to={`/${storeSlug}/${user.roles.includes('cocina') ? 'cocina' :

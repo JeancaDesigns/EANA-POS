@@ -35,30 +35,61 @@ serve(async (req) => {
     const { data: { user: callerUser } } = await supabaseAdmin.auth.getUser(jwt)
     if (!callerUser) return json({ error: 'No autorizado' }, 401)
 
-    const { data: callerProfile } = await supabaseAdmin
+    // Una cuenta puede tener una membresía (fila de users) por restaurante
+    const { data: callerRows } = await supabaseAdmin
       .from('users')
-      .select('roles, restaurant_id, active')
+      .select('roles, restaurant_id')
       .eq('auth_user_id', callerUser.id)
-      .single()
+      .eq('active', true)
 
-    const callerIsDev = callerProfile?.roles?.includes('dev')
-    const callerIsAdmin = callerProfile?.roles?.includes('admin')
-    if (!callerProfile?.active || (!callerIsAdmin && !callerIsDev)) {
+    const callerIsDev = (callerRows || []).some((r: { roles?: string[] | null; restaurant_id?: string | null }) => r.roles?.includes('dev'))
+    const adminDe = (callerRows || []).filter((r: { roles?: string[] | null; restaurant_id?: string | null }) => r.roles?.includes('admin')).map((r: { roles?: string[] | null; restaurant_id?: string | null }) => r.restaurant_id)
+
+    // Un admin solo agrega personal a un restaurante donde es admin; el dev, a cualquiera.
+    const targetRestaurantId = callerIsDev
+      ? (restaurant_id ?? callerRows?.[0]?.restaurant_id)
+      : (adminDe.includes(restaurant_id) ? restaurant_id : adminDe[0])
+    if (!targetRestaurantId || (!callerIsDev && !adminDe.includes(targetRestaurantId))) {
       return json({ error: 'No autorizado' }, 403)
     }
 
-    // Un admin solo crea usuarios en su propio restaurante; el dev puede elegir.
-    const targetRestaurantId = callerIsDev ? (restaurant_id ?? callerProfile.restaurant_id) : callerProfile.restaurant_id
-
     const safeRoles: string[] = (Array.isArray(roles) ? roles : [roles]).filter(Boolean)
     const allowedRoles = callerIsDev ? [...STAFF_ROLES, 'dev'] : STAFF_ROLES
-    if (safeRoles.length === 0 || safeRoles.some(r => !allowedRoles.includes(r))) {
+    if (safeRoles.length === 0 || safeRoles.some((r: { roles?: string[] | null; restaurant_id?: string | null }) => !allowedRoles.includes(r))) {
       return json({ error: 'Rol no permitido' }, 403)
+    }
+
+    const correo = String(email || '').trim().toLowerCase()
+    // username es único en toda la tabla: la membresía extra de una cuenta va sin él
+    const fila = (authId: string, conUsuario = true) => ({
+      auth_user_id: authId,
+      restaurant_id: targetRestaurantId,
+      name,
+      username: conUsuario ? (username || null) : null,
+      email: correo,
+      roles: safeRoles,
+      active: true,
+    })
+
+    // ¿Ya tiene cuenta (trabaja en otro restaurante)? Se le agrega este restaurante con
+    // la misma cuenta y la misma clave: no se crea otra ni se le cambia la clave.
+    const { data: existente } = await supabaseAdmin
+      .from('users').select('auth_user_id, restaurant_id')
+      .ilike('email', correo.replace(/[\\%_]/g, '\\$&'))
+      .not('auth_user_id', 'is', null)
+    const cuentaExistente = existente?.[0]?.auth_user_id
+    if (cuentaExistente) {
+      if (existente!.some((e: { roles?: string[] | null; restaurant_id?: string | null }) => e.auth_user_id === cuentaExistente && e.restaurant_id === targetRestaurantId)) {
+        return json({ error: 'Esta persona ya está en este restaurante' }, 400)
+      }
+      const { error: dbError } = await supabaseAdmin.from('users').insert(fila(cuentaExistente, false))
+      if (dbError) return json({ error: dbError.message }, 400)
+      return json({ success: true, enlazada: true })
     }
 
     // ── Crear usuario ────────────────────────────────────────────────────────
     const { data: authData, error: authError } = await supabaseAdmin.auth.admin.createUser({
-      email,
+      email: correo,
       password,
       user_metadata: {},
       email_confirm: true,
@@ -70,17 +101,7 @@ serve(async (req) => {
       return json({ error: authError.message }, 400)
     }
 
-    const { error: dbError } = await supabaseAdmin
-      .from('users')
-      .insert({
-        auth_user_id: authData.user.id,
-        restaurant_id: targetRestaurantId,
-        name,
-        username,
-        email,
-        roles: safeRoles,
-        active: true,
-      })
+    const { error: dbError } = await supabaseAdmin.from('users').insert(fila(authData.user.id))
 
     if (dbError) {
       console.error(dbError)
