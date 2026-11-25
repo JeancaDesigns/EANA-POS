@@ -3,11 +3,11 @@ import { createRoot } from 'react-dom/client'
 import '@fontsource-variable/inter'
 import './estilos.css'
 import App from './App.jsx'
-import { entradaEana } from './marca/eana-entrada.js'
-import './marca/eana-entrada.css'
+import { entradaEana, esperarMovimiento } from './marca/eana-entrada.js'
 
-// Animación de entrada de EANA Cuentas (copia de eana-cloud/marca/entrada): suben las barras, se escribe EANA
-// y aparece CUENTAS; la app carga por debajo y tocarla la salta.
-entradaEana('cuentas', { fuentes: '/fuentes' })()
+// Animación de entrada de EANA Cuentas (copia de eana-cloud/marca/entrada): la capa ya viene en index.html y se pinta
+// antes que todo; suben las barras, se escribe EANA y aparece CUENTAS. Tocarla la salta.
+entradaEana('cuentas')()
 
-createRoot(document.getElementById('root')).render(<StrictMode><App /></StrictMode>)
+// La app se dibuja cuando las barras y las letras ya dejaron de moverse, para que la animación no se trabe.
+esperarMovimiento().then(() => createRoot(document.getElementById('root')).render(<StrictMode><App /></StrictMode>))

@@ -4,6 +4,7 @@ import { BrowserRouter } from 'react-router-dom'
 import { registerSW } from 'virtual:pwa-register'
 import './index.css'
 import App from './App.jsx'
+import { esperarMovimiento } from './marca/eana-entrada.js'
 
 registerSW({
   immediate: true,
@@ -17,10 +18,12 @@ registerSW({
   },
 })
 
-createRoot(document.getElementById('root')).render(
+// La app se dibuja cuando el logo de la entrada ya dejó de moverse (~1,6 s), para que la animación no se trabe;
+// en /pedir no hay entrada y se dibuja de una.
+esperarMovimiento().then(() => createRoot(document.getElementById('root')).render(
   <StrictMode>
     <BrowserRouter>
       <App />
     </BrowserRouter>
   </StrictMode>
-)
+))
