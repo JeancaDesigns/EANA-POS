@@ -17,7 +17,7 @@ import RestaurantSelector from './pages/RestaurantSelector'
 import NavBar from './components/NavBar'
 import StatusDrawer from './components/StatusDrawer'
 import DialogoHost from './components/Dialogo'
-import IntroJeanca from './components/IntroJeanca'
+import IntroEana from './components/IntroEana'
 import 'leaflet/dist/leaflet.css'
 import { useSyncQueue } from './hooks/useSyncQueue'
 import { useEstacionImpresion } from './hooks/useEstacionImpresion'
@@ -141,6 +141,10 @@ export default function App() {
   const location = useLocation()
   const navigate = useNavigate()
 
+  // Animación de EANA POS al abrir la app (no en el menú público de los clientes) y al iniciar sesión
+  const [abriendo, setAbriendo] = useState(() => !location.pathname.includes('/pedir'))
+  const finIntro = useCallback(() => { setAbriendo(false); useAuthStore.setState({ intro: false }) }, [])
+
   const isPublicRoute =
     location.pathname === '/' ||
     location.pathname.endsWith('/login') ||
@@ -172,7 +176,7 @@ export default function App() {
     <>
       {!isPublicRoute && <StatusDrawer />}
       <DialogoHost />
-      {intro && <IntroJeanca onFin={() => useAuthStore.setState({ intro: false })} />}
+      {(intro || abriendo) && <IntroEana onFin={finIntro} />}
       <div className={
         user && !isPublicRoute
           ? 'con-nav pb-[80px] lg:pb-0 lg:pl-[92px]'
