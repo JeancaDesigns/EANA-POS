@@ -275,7 +275,7 @@ export default function PedidoPublico() {
 
     async function fetchData() {
       const { data: restaurantData } = await supabase
-        .from('restaurants').select('*').eq('slug', slug).single()
+        .from('restaurants').select('id, name, slug, logo_url, theme, currency, opening_time, closing_time, delivery_fee, nequi_number, bre_b_key, whatsapp, address, instagram, active').eq('slug', slug).single()
       if (!vivo) return
       if (!restaurantData) { setNotFound(true); return }
       setRestaurant(restaurantData)
@@ -283,7 +283,7 @@ export default function PedidoPublico() {
       const [{ data: categoriesData }, { data: productsData }] = await Promise.all([
         supabase.from('categories').select('*')
           .eq('restaurant_id', restaurantData.id).eq('active', true).order('name'),
-        supabase.from('products').select('*')
+        supabase.from('products').select('id, restaurant_id, category_id, name, price, available, active, variants, local_only, description')
           .eq('restaurant_id', restaurantData.id).eq('active', true).eq('available', true)
           .order('price', { ascending: true }),
       ])
