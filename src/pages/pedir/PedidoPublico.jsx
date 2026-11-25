@@ -10,6 +10,7 @@ import { supabase } from '../../supabaseClient'
 import { useCartPersistence } from '../../hooks/useCartPersistence'
 import { avisar } from '../../utils/dialogo'
 import { buildWhatsappLink, getEstimatedTime } from '../../utils/whatsapp'
+import { montosSugeridos } from '../../utils/billetes.js'
 
 // ── Utilidades ──────────────────────────────────────────────────────────────────
 const money = n => `$${Math.round(Number(n || 0)).toLocaleString('es-CO')}`
@@ -368,15 +369,8 @@ export default function PedidoPublico() {
   const cambio = paymentMethod !== 'transfer' && billete > parteEfectivo ? billete - parteEfectivo : 0
   const propinaSugerida = Math.min(cambio, PROPINA_MAX - propina)
 
-  // Billetes sugeridos para "¿Con cuánto pagas?"
-  const billetesSugeridos = useMemo(() => {
-    const out = []
-    for (const paso of [10000, 20000, 50000, 100000]) {
-      const v = Math.ceil(parteEfectivo / paso) * paso
-      if (v > parteEfectivo && !out.includes(v)) out.push(v)
-    }
-    return out.slice(0, 3)
-  }, [parteEfectivo])
+  // Billetes sugeridos para "¿Con cuánto pagas?" (además de "Exacto"): combinaciones de billetes, $50k y $100k
+  const billetesSugeridos = useMemo(() => montosSugeridos(parteEfectivo), [parteEfectivo])
 
   // ── Validación (el servidor vuelve a validar todo) ──
   const errores = {}

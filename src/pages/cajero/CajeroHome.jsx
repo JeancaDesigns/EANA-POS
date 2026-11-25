@@ -27,6 +27,7 @@ import { imprimirHTML, ofrecerImpresion, abrirCajon, hayCajon } from '../../util
 import { ticketCobro, precuenta } from '../../utils/tickets'
 import { esWeb, etiquetaPedido, pagoDeclarado } from '../../utils/pedidoWeb'
 import EtiquetaPrioridad from '../../components/EtiquetaPrioridad'
+import { montosSugeridos } from '../../utils/billetes.js'
 
 function useCajaOrders(restaurantId) {
   const [orders, setOrders] = useState([])
@@ -208,16 +209,8 @@ const inputBase = `
   transition-[border-color,box-shadow] placeholder:text-zinc-400 placeholder:font-sans placeholder:text-sm placeholder:font-medium
 `
 
-// Billetes sugeridos para "Recibido": el total exacto y los redondeos útiles hacia arriba
-function quickBills(total) {
-  const out = [total]
-  for (const step of [5000, 10000, 20000, 50000, 100000]) {
-    const v = Math.ceil(total / step) * step
-    if (v > total && !out.includes(v)) out.push(v)
-    if (out.length >= 4) break
-  }
-  return out
-}
+// Botones de "Recibido": el total exacto y con lo que suelen pagar (combinaciones de billetes, $50k y $100k)
+const quickBills = total => (total > 0 ? [total, ...montosSugeridos(total)] : [])
 
 export default function CajeroHome() {
   const { user, slug, modules } = useAuthStore()
