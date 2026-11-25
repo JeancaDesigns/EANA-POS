@@ -2,7 +2,7 @@
 // eana-entrada.css). Uso:
 //   const listo = entradaEana("pos", { fuentes: "/fuentes" });   // al empezar a cargar
 //   listo();                                                      // cuando la app ya tiene sus datos
-// Se cierra cuando terminó la animación (~1,4 s) y la app está lista; tocar la salta; a los 6 s se cierra sí o sí.
+// Se cierra cuando terminó la animación y se leyó el nombre (~2,3 s) y la app está lista; tocar la salta; a los 6 s se cierra sí o sí.
 
 const B = "#ffffff", N = "#ff7a59";
 const SIMBOLOS = {
@@ -13,7 +13,8 @@ const SIMBOLOS = {
   barra: `<g class="grupo"><path class="cuerpo" d="M60 88 H112 L106 142 Q105 150 97 150 H75 Q67 150 66 142 Z" fill="${B}"/><path class="tapa" d="M70 64 H102 L108 84 H64 Z" fill="${B}"/><rect class="tapon" x="78" y="48" width="16" height="12" rx="4" fill="${N}"/></g>`,
 };
 const NOMBRES = { cloud: "CLOUD", pos: "POS", cuentas: "CUENTAS", personal: "PERSONAL", barra: "BARRA" };
-const DURACION = 1450; // lo que tarda la animación hasta quedar quieta
+// El nombre del producto termina de aparecer a los ~1,6 s; luego se deja quieto un momento para que se alcance a leer.
+const DURACION = 1650, PAUSA = 650;
 
 async function cargarFuentes(carpeta) {
   if (!carpeta || typeof FontFace === "undefined") return;
@@ -44,7 +45,7 @@ export function entradaEana(producto, { fuentes = "fuentes" } = {}) {
     capa.classList.add("sale");
     setTimeout(() => capa.remove(), 450);
   };
-  const intentar = () => { if (termino && lista) setTimeout(cerrar, 150); };
+  const intentar = () => { if (termino && lista) cerrar(); };
   capa.addEventListener("click", cerrar);
   setTimeout(cerrar, 6000);
 
@@ -55,7 +56,7 @@ export function entradaEana(producto, { fuentes = "fuentes" } = {}) {
       `<span class="prod">${NOMBRES[producto]}</span></div></div>`;
     capa.style.visibility = "";
     const quieto = matchMedia("(prefers-reduced-motion: reduce)").matches;
-    setTimeout(() => { termino = true; intentar(); }, quieto ? 600 : DURACION);
+    setTimeout(() => { termino = true; intentar(); }, quieto ? 1200 : DURACION + PAUSA);
   });
 
   return () => { lista = true; intentar(); };

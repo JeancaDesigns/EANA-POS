@@ -13,7 +13,7 @@ export default function IntroEana({ onFin }) {
     if (!activa) {
       activa = true
       entradaEana('pos', { fuentes: '/marca/fuentes' })()
-      t = setTimeout(() => { activa = false; onFin?.() }, 2100)
+      t = setTimeout(() => { activa = false; onFin?.() }, 3000)
     }
     return () => clearTimeout(t)
   }, [onFin])
