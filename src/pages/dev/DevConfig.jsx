@@ -3,7 +3,7 @@ import { Routes, Route, Link } from 'react-router-dom'
 import { LogOut } from 'lucide-react'
 import { supabase } from '../../supabaseClient'
 import { signOutAndClear } from '../../store/authStore'
-import { LogoJeanca } from '../../components/MarcaJeanca'
+import { LogoEanaPos } from '../../components/MarcaJeanca'
 import ListaRestaurantes from './ListaRestaurantes'
 import DetalleRestaurante from './DetalleRestaurante'
 import NuevoRestaurante from './NuevoRestaurante'
@@ -46,7 +46,7 @@ export default function DevConfig() {
       <header className="sticky top-0 z-20 bg-canvas/90 backdrop-blur border-b border-zinc-200">
         <div className="max-w-3xl mx-auto px-4 h-16 flex items-center justify-between gap-3">
           <Link to="/dev" className="flex items-center gap-2.5" aria-label="Panel dev, inicio">
-            <LogoJeanca className="h-9 w-auto" />
+            <LogoEanaPos className="text-zinc-900 text-lg" />
             <span className="px-2 py-0.5 rounded-full text-[11px] font-mono font-bold text-[var(--brand-text)] bg-[var(--brand-light)] border border-[var(--brand-border)]">DEV</span>
           </Link>
           <button onClick={salir} className="h-10 px-3 rounded-xl border border-zinc-200 bg-surface text-sm font-bold text-zinc-600 hover:text-zinc-900 inline-flex items-center gap-2">
@@ -96,7 +96,7 @@ function IngresoDev({ onEntrar }) {
     <div className="min-h-screen flex items-center justify-center px-4 bg-canvas">
       <form onSubmit={entrar} className="w-full max-w-sm flex flex-col gap-4">
         <div className="flex flex-col items-center gap-3 mb-2">
-          <LogoJeanca className="w-[200px]" />
+          <LogoEanaPos className="text-zinc-900 text-2xl" />
           <p className="text-sm text-zinc-500">Panel de desarrollo · acceso restringido</p>
         </div>
         <input type="email" autoComplete="username" placeholder="Correo" value={email} onChange={e => setEmail(e.target.value)} className={campo} />

@@ -1,4 +1,4 @@
-import { FirmaJeanca, LogoJeanca } from '../components/MarcaJeanca'
+import { FirmaJeanca, LogoEanaPos } from '../components/MarcaJeanca'
 import { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { supabase } from '../supabaseClient'
@@ -24,7 +24,7 @@ export default function RestaurantSelector() {
     <div className="min-h-screen bg-canvas flex flex-col">
       <main className="flex-1 flex flex-col items-center justify-center px-4 py-12">
         <div className="text-center mb-10">
-          <h1><LogoJeanca className="w-[240px] mx-auto" /></h1>
+          <h1 className="flex justify-center"><LogoEanaPos className="text-zinc-900 text-3xl" /></h1>
           <p className="text-zinc-500 text-sm mt-5">Selecciona tu restaurante para continuar</p>
         </div>
 

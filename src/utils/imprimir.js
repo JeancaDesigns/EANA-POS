@@ -106,7 +106,8 @@ if (typeof window !== 'undefined') {
   setTimeout(async () => {
     if (!sunmi()) return
     try {
-      new Image().src = '/marca/jeanca-icono-negro-192.png'
+      new Image().src = '/marca/jeanca-logo-negro.png'
+      new Image().src = '/marca/eana-pos/logo-tinta.png'
       const { default: html2canvas } = await import('html2canvas-pro')
       const prueba = document.createElement('div')
       prueba.style.cssText = 'position:fixed;left:-10000px;top:0;width:40px;font:12px Manrope'
