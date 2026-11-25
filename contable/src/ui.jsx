@@ -230,12 +230,22 @@ export function Cabecera({ titulo, descripcion, children }) {
   )
 }
 
-// Logo de Social Drinks and Coffee (public/social-logo.png) teñido con el color del tema + "Contabilidad"
-export function Marca({ grande, fila }) {
+// Restaurante de esta instalación (cuando EANA Cuentas sea multi-restaurante, saldrá de la cuenta)
+export const RESTAURANTE = 'Social Drinks and Coffee'
+
+// Logo EANA Cuentas (tres barras que suben, la alta naranja + EANA + CUENTAS) con el restaurante debajo o al lado
+export function Marca({ grande, fila, sinLocal }) {
   return (
-    <div className={`marca ${grande ? 'grande' : ''} ${fila ? 'fila' : ''}`} role="img" aria-label="Social Drinks and Coffee · Contabilidad">
-      <span className="logo-social" aria-hidden="true" />
-      <small className="marca-sub" aria-hidden="true">Contabilidad</small>
+    <div className={`marca ${grande ? 'grande' : ''} ${fila ? 'fila' : ''}`} role="img" aria-label={`EANA Cuentas · ${RESTAURANTE}`}>
+      <span className="marca-logo" aria-hidden="true">
+        <svg viewBox="26 42 120 120">
+          <rect className="b-t" x="42" y="108" width="24" height="36" rx="5" />
+          <rect className="b-t" x="74" y="86" width="24" height="58" rx="5" />
+          <rect className="b-n" x="106" y="60" width="24" height="84" rx="5" />
+        </svg>
+        <span className="marca-nombre"><b>EANA</b><small>CUENTAS</small></span>
+      </span>
+      {!sinLocal && <span className="marca-local" aria-hidden="true"><span>Restaurante</span><b>{RESTAURANTE}</b></span>}
     </div>
   )
 }

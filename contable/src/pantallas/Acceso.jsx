@@ -25,10 +25,10 @@ export function Login() {
       <section className="acceso-marca">
         <Marca grande />
         <div className="acceso-frase">
-          <h1>La contabilidad de Social, en orden y al día.</h1>
+          <h1>La contabilidad del restaurante, en orden y al día.</h1>
           <p>Cierres de caja, gastos con su soporte y nómina por quincena, listos para exportar a Excel.</p>
         </div>
-        <small>Social Drinks and Coffee</small>
+        <small className="firma">Hecho por <img src="/marca/jeanca-logo-blanco.png" alt="JEANCA" /></small>
       </section>
       <section className="acceso-form">
         <form onSubmit={entrar} className="form-acceso">
