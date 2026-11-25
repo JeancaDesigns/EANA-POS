@@ -134,6 +134,13 @@ export function libroExcel(hojas) {
 }
 
 export function descargar(blob, nombre) {
+  // En el APK de EANA Cuentas (WebView) los enlaces de descarga no hacen nada: Android lo guarda en Descargas
+  if (window.EanaNativo?.guardar) {
+    const lector = new FileReader()
+    lector.onload = () => window.EanaNativo.guardar(nombre, blob.type || 'application/octet-stream', String(lector.result).split(',')[1])
+    lector.readAsDataURL(blob)
+    return
+  }
   const url = URL.createObjectURL(blob)
   const a = document.createElement('a')
   a.href = url
