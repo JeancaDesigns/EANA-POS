@@ -7,13 +7,29 @@ import {
 
 const ok = ({ data, error }) => { if (error) throw error; return data }
 
+// ── Restaurante activo ──────────────────────────────────────────────────────
+// Cada persona ve los restaurantes que tiene en contable_accesos; todo lo que se lee o guarda va del activo.
+let activo = null
+export const usarRestaurante = r => { activo = r }
+export const restauranteActivo = () => activo
+const rid = () => { if (!activo) throw new Error('Elija un restaurante'); return activo.id }
+// Nombre del restaurante para los archivos de Excel
+export const nombreArchivo = () => (activo?.nombre || 'EANA Cuentas').replace(/[\\/:*?"<>|]/g, '')
+export const restaurantes = async () => ok(await supabase.rpc('contable_restaurantes'))
+
 // ── Perfiles ────────────────────────────────────────────────────────────────
 export const perfilPropio = async uid =>
   ok(await supabase.from('contable_perfiles').select('*').eq('auth_user_id', uid).maybeSingle())
-export const perfiles = async () => ok(await supabase.from('contable_perfiles').select('*').order('creado'))
+// Equipo del restaurante activo
+export async function perfiles() {
+  const accesos = ok(await supabase.from('contable_accesos').select('perfil_id').eq('restaurant_id', rid()))
+  const ids = accesos.map(a => a.perfil_id)
+  if (!ids.length) return []
+  return ok(await supabase.from('contable_perfiles').select('*').in('id', ids).order('creado'))
+}
 export const actualizarPerfil = async (id, cambios) => ok(await supabase.from('contable_perfiles').update(cambios).eq('id', id))
 export const crearUsuario = async ({ email, nombre, rol, clave }) =>
-  ok(await supabase.rpc('contable_crear_usuario', { p_email: email, p_nombre: nombre, p_rol: rol, p_clave: clave }))
+  ok(await supabase.rpc('contable_crear_usuario', { p_email: email, p_nombre: nombre, p_rol: rol, p_clave: clave, p_restaurante: rid() }))
 export async function cambiarClave(clave) {
   ok(await supabase.auth.updateUser({ password: clave }))
   ok(await supabase.rpc('contable_clave_cambiada'))
@@ -23,12 +39,21 @@ export async function cambiarClave(clave) {
 export const ventasDe = c => num(c.efectivo) + num(c.tarjeta) + num(c.transferencia) + num(c.otros)
 export const diferenciaDe = c => (c.caja_esperada == null || c.caja_contada == null ? null : num(c.caja_contada) - num(c.caja_esperada))
 
+// Cierres del mes: los de las cajas del POS (automáticos, solo lectura) + los registrados a mano
 export async function cierresDelMes(mes) {
   const r = rangoMes(mes)
-  return ok(await supabase.from('contable_cierres').select('*').gte('fecha', r.desde).lte('fecha', r.hasta).order('fecha', { ascending: false }))
+  const [pos, manuales] = await Promise.all([
+    supabase.rpc('contable_cierres_pos', { p_restaurante: rid(), p_desde: r.desde, p_hasta: r.hasta }).then(ok),
+    supabase.from('contable_cierres').select('*').eq('restaurant_id', rid()).gte('fecha', r.desde).lte('fecha', r.hasta).then(ok),
+  ])
+  const delPos = pos.map(c => ({
+    ...c, origen: 'pos', tarjeta: 0, otros: 0,
+    caja_contada: c.estado === 'closed' ? c.caja_contada : null,
+  }))
+  return [...delPos, ...manuales].sort((a, b) => (a.fecha < b.fecha ? 1 : a.fecha > b.fecha ? -1 : 0))
 }
 export const guardarCierre = async (fila, id) =>
-  ok(id ? await supabase.from('contable_cierres').update(fila).eq('id', id) : await supabase.from('contable_cierres').insert(fila))
+  ok(id ? await supabase.from('contable_cierres').update(fila).eq('id', id) : await supabase.from('contable_cierres').insert({ ...fila, restaurant_id: rid() }))
 export const borrarCierre = async id => ok(await supabase.from('contable_cierres').delete().eq('id', id))
 
 export function totalesCierres(cierres) {
@@ -42,8 +67,10 @@ export function totalesCierres(cierres) {
   return t
 }
 
-// Días del mes (hasta hoy) sin cierre registrado
+// Días del mes (hasta hoy) sin cierre registrado. Si el restaurante cierra caja en el POS, los días sin caja
+// son días que no abrió: no falta nada.
 export function diasSinCierre(mes, cierres) {
+  if (cierres.some(c => c.origen === 'pos')) return []
   const hoy = hoyCO()
   const con = new Set(cierres.map(c => c.fecha))
   return diasDelMes(mes).filter(d => d < hoy && !con.has(d))
@@ -52,11 +79,11 @@ export function diasSinCierre(mes, cierres) {
 // ── Gastos ──────────────────────────────────────────────────────────────────
 export async function gastosDelMes(mes) {
   const r = rangoMes(mes)
-  return ok(await supabase.from('contable_gastos').select('*').gte('fecha', r.desde).lte('fecha', r.hasta)
+  return ok(await supabase.from('contable_gastos').select('*').eq('restaurant_id', rid()).gte('fecha', r.desde).lte('fecha', r.hasta)
     .order('fecha', { ascending: false }).order('creado', { ascending: false }))
 }
 export const guardarGasto = async (fila, id) =>
-  ok(id ? await supabase.from('contable_gastos').update(fila).eq('id', id) : await supabase.from('contable_gastos').insert(fila))
+  ok(id ? await supabase.from('contable_gastos').update(fila).eq('id', id) : await supabase.from('contable_gastos').insert({ ...fila, restaurant_id: rid() }))
 export const borrarGasto = async id => ok(await supabase.from('contable_gastos').delete().eq('id', id))
 
 export function gastosPorCategoria(gastos) {
@@ -66,12 +93,12 @@ export function gastosPorCategoria(gastos) {
 }
 
 // ── Personal y nómina ───────────────────────────────────────────────────────
-export const empleados = async () => ok(await supabase.from('contable_empleados').select('*').order('activo', { ascending: false }).order('nombre'))
+export const empleados = async () => ok(await supabase.from('contable_empleados').select('*').eq('restaurant_id', rid()).order('activo', { ascending: false }).order('nombre'))
 export const guardarEmpleado = async (fila, id) =>
-  ok(id ? await supabase.from('contable_empleados').update(fila).eq('id', id) : await supabase.from('contable_empleados').insert(fila))
+  ok(id ? await supabase.from('contable_empleados').update(fila).eq('id', id) : await supabase.from('contable_empleados').insert({ ...fila, restaurant_id: rid() }))
 
-export const nominaDe = async q => ok(await supabase.from('contable_nominas').select('*').eq('desde', q.desde).maybeSingle())
-export const guardarNomina = async fila => ok(await supabase.from('contable_nominas').upsert(fila, { onConflict: 'desde' }).select().single())
+export const nominaDe = async q => ok(await supabase.from('contable_nominas').select('*').eq('restaurant_id', rid()).eq('desde', q.desde).maybeSingle())
+export const guardarNomina = async fila => ok(await supabase.from('contable_nominas').upsert({ ...fila, restaurant_id: rid() }, { onConflict: 'restaurant_id,desde' }).select().single())
 
 // Línea de nómina: base = turnos × valor (por turno) o el valor fijo (quincena)
 export function lineaNomina(e, previa) {
@@ -90,7 +117,7 @@ export function calcularLinea(l) {
 
 export async function nominasDelMes(mes) {
   const qs = quincenasDelMes(mes)
-  const filas = ok(await supabase.from('contable_nominas').select('*').in('desde', qs.map(q => q.desde)))
+  const filas = ok(await supabase.from('contable_nominas').select('*').eq('restaurant_id', rid()).in('desde', qs.map(q => q.desde)))
   return qs.map(q => ({ q, nomina: filas.find(f => f.desde === q.desde) || null }))
 }
 
@@ -112,7 +139,7 @@ async function achicar(archivo) {
 export async function subirArchivo(carpeta, archivo) {
   const f = await achicar(archivo)
   const ext = { 'application/pdf': 'pdf', 'image/png': 'png', 'image/webp': 'webp', 'image/heic': 'heic' }[f.type] || 'jpg'
-  const ruta = `${carpeta}/${fechaCO()}-${crypto.randomUUID()}.${ext}`
+  const ruta = `${rid()}/${carpeta}/${fechaCO()}-${crypto.randomUUID()}.${ext}`
   ok(await supabase.storage.from('contable').upload(ruta, f, { contentType: f.type || 'image/jpeg' }))
   return ruta
 }

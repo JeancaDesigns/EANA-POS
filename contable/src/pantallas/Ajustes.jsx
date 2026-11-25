@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { useCarga } from '../useCarga.js'
-import { perfiles as leerPerfiles, crearUsuario, actualizarPerfil, cambiarClave, nombreRol } from '../datos.js'
+import { perfiles as leerPerfiles, crearUsuario, actualizarPerfil, cambiarClave, nombreRol, restauranteActivo } from '../datos.js'
 import { mensajeError, ROLES } from '../util.js'
 import Icono from '../iconos.jsx'
 import { Cabecera, Estado, Dialogo, Campo } from '../ui.jsx'
@@ -85,7 +85,7 @@ function Equipo({ perfil }) {
   return (
     <section className="panel">
       <header className="panel-cab">
-        <h2>Equipo</h2>
+        <h2>Equipo de {restauranteActivo()?.nombre}</h2>
         <button className="btn chico" onClick={() => setAgregando(true)}><Icono n="mas" tam={16} />Agregar persona</button>
       </header>
       <Estado carga={carga}>
@@ -146,7 +146,7 @@ function DialogoPersona({ esAdmin, onCerrar }) {
             <button className="btn-icono" aria-label="Copiar clave" onClick={() => navigator.clipboard?.writeText(clave).then(() => avisar('Clave copiada'))}><Icono n="copiar" tam={16} /></button></dd>
         </dl>
         <p className="tenue chico">Esta clave no se volverá a mostrar.</p>
-      </> : <p className="texto-dialogo"><b>{f.nombre}</b> ya tenía una cuenta con ese correo: puede entrar con su contraseña de siempre.</p>}
+      </> : <p className="texto-dialogo"><b>{f.nombre}</b> ya tenía una cuenta con ese correo: puede entrar con su contraseña de siempre{lista === 'agregada' ? ' y ahora también verá este restaurante' : ''}.</p>}
     </Dialogo>
   )
 

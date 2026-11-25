@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { useCarga } from '../useCarga.js'
-import { resumenDelMes, gastosPorCategoria, libroDelMes, ventasDe } from '../datos.js'
+import { resumenDelMes, gastosPorCategoria, libroDelMes, ventasDe, nombreArchivo, restauranteActivo } from '../datos.js'
 import { mesActual, mesVecino, nombreMesCap, nombreMes, diasDelMes, nombreCategoria, fechaCorta, pesosCortos, num, pct, hoyCO } from '../util.js'
 import { descargarExcel } from '../xlsx.js'
 import Icono from '../iconos.jsx'
@@ -15,7 +15,7 @@ export default function Resumen({ ir }) {
     <>
       <Cabecera titulo="Resumen" descripcion={`Estado del negocio en ${nombreMes(mes)}.`}>
         <SelectorPeriodo texto={nombreMesCap(mes)} onAnterior={() => setMes(mesVecino(mes, -1))} onSiguiente={() => setMes(mesVecino(mes, 1))} sinSiguiente={mes >= mesActual()} />
-        {r && <BotonExcel texto="Informe del mes" onClick={() => descargarExcel(libroDelMes(r, `Social Drinks and Coffee — Informe de ${nombreMes(mes)}`), `Social - Informe ${mes}`)} />}
+        {r && <BotonExcel texto="Informe del mes" onClick={() => descargarExcel(libroDelMes(r, `${restauranteActivo()?.nombre} — Informe de ${nombreMes(mes)}`), `${nombreArchivo()} - Informe ${mes}`)} />}
       </Cabecera>
 
       <Estado carga={carga} esqueleto="resumen">

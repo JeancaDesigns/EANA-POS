@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { useCarga } from '../useCarga.js'
-import { cierresDelMes, guardarCierre, borrarCierre, totalesCierres, diasSinCierre, ventasDe, diferenciaDe, hojaCierres, subirArchivo, borrarArchivo } from '../datos.js'
+import { cierresDelMes, guardarCierre, borrarCierre, totalesCierres, diasSinCierre, ventasDe, diferenciaDe, hojaCierres, subirArchivo, borrarArchivo, nombreArchivo } from '../datos.js'
 import { mesActual, mesVecino, nombreMesCap, nombreMes, fechaConDia, fechaLarga, fechaCorta, hoyCO, conPuntos, aNumero, num, dinero, mensajeError, momento } from '../util.js'
 import { descargarExcel } from '../xlsx.js'
 import Icono from '../iconos.jsx'
@@ -11,6 +11,8 @@ export default function Cierres() {
   const [mes, setMes] = useState(mesActual)
   const carga = useCarga(() => cierresDelMes(mes), [mes])
   const [editando, setEditando] = useState(null)
+  const [viendo, setViendo] = useState(null) // cierre del POS (solo lectura)
+  const abrir = c => (c.origen === 'pos' ? setViendo(c) : setEditando(c))
   const cierres = carga.datos
   const t = cierres ? totalesCierres(cierres) : null
   const faltan = cierres ? diasSinCierre(mes, cierres) : []
@@ -18,9 +20,9 @@ export default function Cierres() {
 
   return (
     <>
-      <Cabecera titulo="Cierres de caja" descripcion="Registro diario de ventas por medio de pago y arqueo de caja, tomado del reporte de cierre.">
+      <Cabecera titulo="Cierres de caja" descripcion="Las cajas que se cierran en el POS aparecen solas; los días sin POS se registran a mano.">
         <SelectorPeriodo texto={nombreMesCap(mes)} onAnterior={() => setMes(mesVecino(mes, -1))} onSiguiente={() => setMes(mesVecino(mes, 1))} sinSiguiente={mes >= mesActual()} />
-        {cierres?.length > 0 && <BotonExcel onClick={() => descargarExcel([{ ...hojaCierres(cierres), titulo: `Cierres de caja — ${nombreMesCap(mes)}` }], `Social - Cierres ${mes}`)} />}
+        {cierres?.length > 0 && <BotonExcel onClick={() => descargarExcel([{ ...hojaCierres(cierres), titulo: `Cierres de caja — ${nombreMesCap(mes)}` }], `${nombreArchivo()} - Cierres ${mes}`)} />}
         <button className="btn primario" onClick={() => nuevo()}><Icono n="mas" tam={18} />Registrar cierre</button>
       </Cabecera>
 
@@ -54,8 +56,11 @@ export default function Cierres() {
                     {cierres.map(c => {
                       const d = diferenciaDe(c)
                       return (
-                        <tr key={c.id} className="fila-clic" onClick={() => setEditando(c)} tabIndex={0} onKeyDown={e => e.key === 'Enter' && setEditando(c)}>
-                          <td><b>{fechaConDia(c.fecha)}</b>{c.responsable && <small className="sub">{c.responsable}</small>}</td>
+                        <tr key={c.id} className="fila-clic" onClick={() => abrir(c)} tabIndex={0} onKeyDown={e => e.key === 'Enter' && abrir(c)}>
+                          <td><b>{fechaConDia(c.fecha)}</b>{c.origen === 'pos' && <span className="etiqueta-pos" title="Cierre de caja del POS">POS</span>}
+                            {c.origen === 'pos'
+                              ? <small className="sub">{c.estado === 'closed' ? `${c.pagos} ${c.pagos === 1 ? 'pago' : 'pagos'}` : 'Caja abierta'}</small>
+                              : c.responsable && <small className="sub">{c.responsable}</small>}</td>
                           <td className="num" data-l="Efectivo"><Dinero v={c.efectivo} guion /></td>
                           <td className="num" data-l="Tarjeta"><Dinero v={c.tarjeta} guion /></td>
                           <td className="num" data-l="Transferencia"><Dinero v={c.transferencia} guion /></td>
@@ -77,8 +82,36 @@ export default function Cierres() {
         </div>}
       </Estado>
 
+      {viendo && <DetallePos c={viendo} onCerrar={() => setViendo(null)} />}
       {editando && <FormCierre inicial={editando} onCerrar={cambio => { setEditando(null); if (cambio) carga.recargar() }} />}
     </>
+  )
+}
+
+// Cierre de una caja del POS: se lee tal cual, no se edita aquí
+function DetallePos({ c, onCerrar }) {
+  const d = diferenciaDe(c)
+  const hora = t => (t ? new Date(t).toLocaleTimeString('es-CO', { hour: 'numeric', minute: '2-digit', timeZone: 'America/Bogota' }) : '—')
+  const fila = (txt, v, extra = '') => <p className={extra}><span>{txt}</span><Dinero v={v} /></p>
+  return (
+    <Dialogo titulo="Cierre de caja del POS" subtitulo={`${fechaLarga(c.fecha)} · abrió ${hora(c.abierta)}${c.cerrada ? `, cerró ${hora(c.cerrada)}` : ''}`} onCerrar={onCerrar}
+      pie={<><span className="espacio" /><button type="button" className="btn primario" onClick={onCerrar}>Listo</button></>}>
+      <div className="detalle-pos">
+        {fila('Ventas en efectivo', c.efectivo)}
+        {fila('Ventas por transferencia', c.transferencia)}
+        {fila('Total ventas', ventasDe(c), 'fuerte')}
+        {fila('Propinas (no son venta)', c.propinas)}
+        {fila('Base de caja', c.base)}
+        {num(c.entradas) > 0 && fila('Entradas a caja', c.entradas)}
+        {num(c.salidas) > 0 && fila('Salidas de caja', c.salidas)}
+        {fila('Efectivo esperado', c.caja_esperada)}
+        {c.estado === 'closed'
+          ? <>{fila('Efectivo contado', c.caja_contada)}
+              <p className="fuerte"><span>{d === 0 ? 'La caja cuadró' : d > 0 ? 'Sobrante' : 'Faltante'}</span>{d === 0 ? <Icono n="check" /> : <Dinero v={Math.abs(d)} />}</p></>
+          : <p><span>Estado</span><span>Caja abierta</span></p>}
+        {c.notas && <span className="nota-pos">{c.notas}</span>}
+      </div>
+    </Dialogo>
   )
 }
 
