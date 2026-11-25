@@ -74,7 +74,7 @@ function Raiz() {
     <div className="pantalla-centro">
       <Marca grande />
       <h2>Su cuenta no tiene acceso</h2>
-      <p>Pida al administrador que la agregue al equipo de Social Contabilidad.</p>
+      <p>Pida al administrador que la agregue al equipo de EANA Cuentas.</p>
       <button className="btn" onClick={salir}>Cerrar sesión</button>
     </div>
   )

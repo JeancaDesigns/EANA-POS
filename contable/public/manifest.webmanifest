@@ -1,15 +1,28 @@
 {
-  "name": "Social Contable",
-  "short_name": "Contable",
-  "description": "Gastos, ventas, cierres de caja y nómina de Social",
+  "name": "EANA Cuentas",
+  "short_name": "Cuentas",
+  "description": "Ventas, gastos, cierres de caja y nómina del restaurante",
   "start_url": "/",
   "display": "standalone",
-  "background_color": "#f6f4ef",
-  "theme_color": "#1f3d36",
+  "background_color": "#111114",
+  "theme_color": "#111114",
   "lang": "es",
   "icons": [
-    { "src": "/icono-192.png", "sizes": "192x192", "type": "image/png" },
-    { "src": "/icono-512.png", "sizes": "512x512", "type": "image/png" },
-    { "src": "/icono-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+    {
+      "src": "/icono-192.png",
+      "sizes": "192x192",
+      "type": "image/png"
+    },
+    {
+      "src": "/icono-512.png",
+      "sizes": "512x512",
+      "type": "image/png"
+    },
+    {
+      "src": "/maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
   ]
 }
