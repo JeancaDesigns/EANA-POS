@@ -9,6 +9,7 @@ import Resumen from './pantallas/Resumen.jsx'
 import Cierres from './pantallas/Cierres.jsx'
 import Gastos from './pantallas/Gastos.jsx'
 import Nomina from './pantallas/Nomina.jsx'
+import Deudas from './pantallas/Deudas.jsx'
 import Ajustes from './pantallas/Ajustes.jsx'
 
 const SECCIONES = [
@@ -16,6 +17,7 @@ const SECCIONES = [
   { id: 'caja', txt: 'Cierres de caja', corto: 'Caja', icono: 'caja' },
   { id: 'gastos', txt: 'Gastos y facturas', corto: 'Gastos', icono: 'gastos' },
   { id: 'nomina', txt: 'Nómina', corto: 'Nómina', icono: 'nomina' },
+  { id: 'deudas', txt: 'Deudas', corto: 'Deudas', icono: 'deudas' },
   { id: 'ajustes', txt: 'Ajustes', corto: 'Ajustes', icono: 'ajustes' },
 ]
 // El último restaurante elegido se recuerda en este equipo (solo una comodidad)
@@ -133,6 +135,7 @@ function Raiz() {
         {seccion === 'caja' && <Cierres {...props} />}
         {seccion === 'gastos' && <Gastos {...props} />}
         {seccion === 'nomina' && <Nomina {...props} />}
+        {seccion === 'deudas' && <Deudas {...props} />}
         {seccion === 'ajustes' && <Ajustes {...props} onSalir={salir} onPerfil={() => setIntento(i => i + 1)} />}
       </main>
 
