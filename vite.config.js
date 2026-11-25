@@ -67,24 +67,18 @@ export default defineConfig({
         ],
       },
       manifest: {
-        name: 'POS Restaurante',
-        short_name: 'POS',
-        description: 'Sistema POS para restaurantes',
+        name: 'EANA POS',
+        short_name: 'EANA POS',
+        description: 'Sistema POS para restaurantes y bares',
         theme_color: '#0B0D12',
         background_color: '#0B0D12',
         display: 'standalone',
         orientation: 'portrait',
+        // Ícono de EANA POS (eana-cloud/marca/generar.mjs), igual para todos los restaurantes
         icons: [
-          {
-            src: '/logos/benditas-papas/icono-192.png',
-            sizes: '192x192',
-            type: 'image/png',
-          },
-          {
-            src: '/logos/benditas-papas/icono-512.png',
-            sizes: '512x512',
-            type: 'image/png',
-          },
+          { src: '/marca/eana-pos/icono-192.png', sizes: '192x192', type: 'image/png' },
+          { src: '/marca/eana-pos/icono-512.png', sizes: '512x512', type: 'image/png' },
+          { src: '/marca/eana-pos/maskable-512.png', sizes: '512x512', type: 'image/png', purpose: 'maskable' },
         ],
       },
     }),

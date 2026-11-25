@@ -39,8 +39,9 @@ function numeroPedido(order) {
   return order.order_number ? `Pedido #${String(order.order_number).padStart(3, '0')}` : ''
 }
 
-// Marca de quien hizo el sistema (marca/): ya vienen en negro sobre blanco, no se convierten
-const ICONO_JEANCA = '/marca/jeanca-icono-negro-192.png'
+// Marcas (ya vienen en negro sobre blanco, no se convierten): arriba EANA POS junto al restaurante,
+// al pie la firma "Hecho por" + el logo JEANCA (marca/ de gestion-personal)
+const LOGO_EANA_POS = '/marca/eana-pos/logo-tinta.png'
 const LOGO_JEANCA = '/marca/jeanca-logo-negro.png'
 
 // El logo del restaurante va con data-termico: antes de imprimir se pasa a negro puro y se
@@ -48,7 +49,7 @@ const LOGO_JEANCA = '/marca/jeanca-logo-negro.png'
 // data-respaldo: texto que se imprime si el logo no se puede cargar
 const logo = (url, clase, respaldo = '') => `<img class="${clase}" data-termico data-respaldo="${esc(respaldo)}" src="${esc(url)}" alt="">`
 
-// Encabezado: [logo del restaurante] × [logo JEANCA], del mismo ancho y con la × al centro;
+// Encabezado: [logo del restaurante] × [logo EANA POS], del mismo ancho y con la × al centro;
 // debajo el contacto. soloLogo (restaurants.ticket_solo_logo): solo el del restaurante, centrado.
 // El logo para tickets (logoTicketUrl) ya viene en blanco y negro y va tal cual; sin él se
 // convierte el logo de pantalla. Sin ninguno se escribe el nombre.
@@ -63,7 +64,7 @@ function encabezado({ nombre, logoUrl, logoTicketUrl, soloLogo, whatsapp, instag
     ${(logoTicketUrl || logoUrl) && soloLogo
       ? `<div class="t-logo-solo">${logoRest('t-logo')}</div>`
       : logoTicketUrl || logoUrl
-      ? `<div class="t-logos"><div class="t-lado">${logoRest('t-logo')}</div><span class="t-por">×</span><div class="t-lado"><img class="t-logo" src="${LOGO_JEANCA}" alt="Jeanca"></div></div>`
+      ? `<div class="t-logos"><div class="t-lado">${logoRest('t-logo')}</div><span class="t-por">×</span><div class="t-lado"><img class="t-logo" src="${LOGO_EANA_POS}" alt="EANA POS"></div></div>`
       : `<div class="t-titulo">${esc(nombre || 'Restaurante')}</div>`}
     ${contacto ? `<div class="t-pequeno">${contacto}</div>` : ''}
   </div>`
@@ -73,7 +74,7 @@ function encabezado({ nombre, logoUrl, logoTicketUrl, soloLogo, whatsapp, instag
 function pie(restaurante, aviso) {
   return `<div class="t-centro t-pequeno">${aviso}</div>
     <div class="t-centro t-mensaje">${esc(restaurante.mensaje || '¡Gracias por su compra!')}</div>
-    <div class="t-firma-sistema">Sistema POS por<img src="${ICONO_JEANCA}" alt="JC"></div>`
+    <div class="t-firma-sistema">Hecho por<img src="${LOGO_JEANCA}" alt="JEANCA"></div>`
 }
 
 const itemsDe = order => (order.items || order.order_items || []).filter(i => i.status !== 'cancelled')
