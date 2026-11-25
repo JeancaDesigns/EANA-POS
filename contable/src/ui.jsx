@@ -231,7 +231,7 @@ export function Cabecera({ titulo, descripcion, children }) {
 }
 
 // Logo EANA Cuentas (tres barras que suben, la alta naranja + EANA + CUENTAS) con el restaurante debajo o al lado.
-// Con varios restaurantes, el recuadro del restaurante es un selector (un <select> nativo encima, invisible).
+// Con varios restaurantes, el recuadro del restaurante abre un menú propio (SelectorRestaurante).
 export function Marca({ grande, fila, restaurante, restaurantes = [], onRestaurante }) {
   const varios = restaurantes.length > 1 && onRestaurante
   return (
@@ -245,14 +245,54 @@ export function Marca({ grande, fila, restaurante, restaurantes = [], onRestaura
         <span className="marca-nombre"><b>EANA</b><small>CUENTAS</small></span>
       </span>
       {restaurante && (varios
-        ? <label className="marca-local elegible">
-            <span>Restaurante</span>
-            <b>{restaurante.nombre}<Icono n="abajo" tam={14} /></b>
-            <select value={restaurante.id} onChange={e => onRestaurante(restaurantes.find(r => r.id === e.target.value))} aria-label="Cambiar de restaurante">
-              {restaurantes.map(r => <option key={r.id} value={r.id}>{r.nombre}</option>)}
-            </select>
-          </label>
+        ? <SelectorRestaurante actual={restaurante} lista={restaurantes} onElegir={onRestaurante} />
         : <span className="marca-local"><span>Restaurante</span><b>{restaurante.nombre}</b></span>)}
+    </div>
+  )
+}
+
+// Menú para cambiar de restaurante: botón con el nombre y una lista flotante con el estilo de la app
+// (no el selector del sistema). Se cierra al elegir, al tocar fuera o con Escape; flechas para moverse.
+function SelectorRestaurante({ actual, lista, onElegir }) {
+  const [abierto, setAbierto] = useState(false)
+  const caja = useRef(null)
+  const boton = useRef(null)
+  useEffect(() => {
+    if (!abierto) return
+    const fuera = e => { if (!caja.current?.contains(e.target)) setAbierto(false) }
+    const tecla = e => {
+      if (e.key === 'Escape') { setAbierto(false); boton.current?.focus() }
+      if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+        e.preventDefault()
+        const items = [...caja.current.querySelectorAll('[role="option"]')]
+        const i = items.indexOf(document.activeElement)
+        items[(i + (e.key === 'ArrowDown' ? 1 : -1) + items.length) % items.length]?.focus()
+      }
+    }
+    document.addEventListener('pointerdown', fuera)
+    document.addEventListener('keydown', tecla)
+    caja.current?.querySelector('[aria-selected="true"]')?.focus()
+    return () => { document.removeEventListener('pointerdown', fuera); document.removeEventListener('keydown', tecla) }
+  }, [abierto])
+  const elegir = r => { setAbierto(false); boton.current?.focus(); if (r.id !== actual.id) onElegir(r) }
+  return (
+    <div className={`selector-local ${abierto ? 'abierto' : ''}`} ref={caja}>
+      <button ref={boton} type="button" className="marca-local elegible" aria-haspopup="listbox" aria-expanded={abierto} onClick={() => setAbierto(a => !a)}>
+        <span>Restaurante</span>
+        <b>{actual.nombre}<Icono n="abajo" tam={14} /></b>
+      </button>
+      {abierto && (
+        <div className="menu-locales" role="listbox" aria-label="Restaurantes">
+          <small>Cambiar de restaurante</small>
+          {lista.map(r => (
+            <button key={r.id} type="button" role="option" aria-selected={r.id === actual.id} onClick={() => elegir(r)}>
+              <span className="inicial" aria-hidden="true">{r.nombre.trim()[0]}</span>
+              <span className="nombre">{r.nombre}</span>
+              {r.id === actual.id && <Icono n="check" tam={16} />}
+            </button>
+          ))}
+        </div>
+      )}
     </div>
   )
 }
