@@ -230,14 +230,13 @@ export function Cabecera({ titulo, descripcion, children }) {
   )
 }
 
-// Restaurante de esta instalación (cuando EANA Cuentas sea multi-restaurante, saldrá de la cuenta)
-export const RESTAURANTE = 'Social Drinks and Coffee'
-
-// Logo EANA Cuentas (tres barras que suben, la alta naranja + EANA + CUENTAS) con el restaurante debajo o al lado
-export function Marca({ grande, fila, sinLocal }) {
+// Logo EANA Cuentas (tres barras que suben, la alta naranja + EANA + CUENTAS) con el restaurante debajo o al lado.
+// Con varios restaurantes, el recuadro del restaurante es un selector (un <select> nativo encima, invisible).
+export function Marca({ grande, fila, restaurante, restaurantes = [], onRestaurante }) {
+  const varios = restaurantes.length > 1 && onRestaurante
   return (
-    <div className={`marca ${grande ? 'grande' : ''} ${fila ? 'fila' : ''}`} role="img" aria-label={`EANA Cuentas · ${RESTAURANTE}`}>
-      <span className="marca-logo" aria-hidden="true">
+    <div className={`marca ${grande ? 'grande' : ''} ${fila ? 'fila' : ''}`}>
+      <span className="marca-logo" role="img" aria-label="EANA Cuentas">
         <svg viewBox="26 42 120 120">
           <rect className="b-t" x="42" y="108" width="24" height="36" rx="5" />
           <rect className="b-t" x="74" y="86" width="24" height="58" rx="5" />
@@ -245,7 +244,15 @@ export function Marca({ grande, fila, sinLocal }) {
         </svg>
         <span className="marca-nombre"><b>EANA</b><small>CUENTAS</small></span>
       </span>
-      {!sinLocal && <span className="marca-local" aria-hidden="true"><span>Restaurante</span><b>{RESTAURANTE}</b></span>}
+      {restaurante && (varios
+        ? <label className="marca-local elegible">
+            <span>Restaurante</span>
+            <b>{restaurante.nombre}<Icono n="abajo" tam={14} /></b>
+            <select value={restaurante.id} onChange={e => onRestaurante(restaurantes.find(r => r.id === e.target.value))} aria-label="Cambiar de restaurante">
+              {restaurantes.map(r => <option key={r.id} value={r.id}>{r.nombre}</option>)}
+            </select>
+          </label>
+        : <span className="marca-local"><span>Restaurante</span><b>{restaurante.nombre}</b></span>)}
     </div>
   )
 }

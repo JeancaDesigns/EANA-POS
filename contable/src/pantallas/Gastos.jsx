@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { useCarga } from '../useCarga.js'
-import { gastosDelMes, guardarGasto, borrarGasto, hojaGastos, subirArchivo, borrarArchivo } from '../datos.js'
+import { gastosDelMes, guardarGasto, borrarGasto, hojaGastos, subirArchivo, borrarArchivo, nombreArchivo } from '../datos.js'
 import { mesActual, mesVecino, nombreMesCap, nombreMes, fechaConDia, fechaLarga, hoyCO, conPuntos, aNumero, num, CATEGORIAS, METODOS, nombreCategoria, nombreMetodo, mensajeError, momento } from '../util.js'
 import { descargarExcel } from '../xlsx.js'
 import Icono from '../iconos.jsx'
@@ -26,7 +26,7 @@ export default function Gastos() {
     <>
       <Cabecera titulo="Gastos y facturas" descripcion="Cada compra o pago del negocio, con su soporte.">
         <SelectorPeriodo texto={nombreMesCap(mes)} onAnterior={() => setMes(mesVecino(mes, -1))} onSiguiente={() => setMes(mesVecino(mes, 1))} sinSiguiente={mes >= mesActual()} />
-        {gastos?.length > 0 && <BotonExcel onClick={() => descargarExcel([{ ...hojaGastos(gastos), titulo: `Gastos — ${nombreMesCap(mes)}` }], `Social - Gastos ${mes}`)} />}
+        {gastos?.length > 0 && <BotonExcel onClick={() => descargarExcel([{ ...hojaGastos(gastos), titulo: `Gastos — ${nombreMesCap(mes)}` }], `${nombreArchivo()} - Gastos ${mes}`)} />}
         <button className="btn primario" onClick={() => setEditando({})}><Icono n="mas" tam={18} />Registrar gasto</button>
       </Cabecera>
 

@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { useCarga } from '../useCarga.js'
-import { empleados as leerEmpleados, guardarEmpleado, nominaDe, guardarNomina, lineaNomina, calcularLinea, hojaNomina } from '../datos.js'
+import { empleados as leerEmpleados, guardarEmpleado, nominaDe, guardarNomina, lineaNomina, calcularLinea, hojaNomina, nombreArchivo } from '../datos.js'
 import { quincenaDe, quincenaAnterior, quincenaSiguiente, nombreQuincena, hoyCO, conPuntos, aNumero, num, dinero, mensajeError, momento } from '../util.js'
 import { descargarExcel } from '../xlsx.js'
 import Icono from '../iconos.jsx'
@@ -67,7 +67,7 @@ function Quincena({ puedeValidar, irPersonal, pestanas }) {
     <>
       <Cabecera titulo="Nómina" descripcion="Liquidación por quincena. Contabilidad la prepara y la gerencia la valida.">
         <SelectorPeriodo texto={nombreQuincena(q)} onAnterior={() => { setQ(quincenaAnterior(q)); setBorrador({ para: null, lineas: [] }) }} onSiguiente={() => { setQ(quincenaSiguiente(q)); setBorrador({ para: null, lineas: [] }) }} sinSiguiente={q.hasta >= hoyCO() && q.desde <= hoyCO()} />
-        {d?.guardada && <BotonExcel onClick={() => descargarExcel([{ ...hojaNomina([{ q, nomina: { ...d.guardada, detalle: lineas } }]), titulo: `Nómina — ${nombreQuincena(q)}` }], `Social - Nomina ${q.desde}`)} />}
+        {d?.guardada && <BotonExcel onClick={() => descargarExcel([{ ...hojaNomina([{ q, nomina: { ...d.guardada, detalle: lineas } }]), titulo: `Nómina — ${nombreQuincena(q)}` }], `${nombreArchivo()} - Nomina ${q.desde}`)} />}
       </Cabecera>
       {pestanas}
 
