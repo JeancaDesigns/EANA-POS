@@ -146,6 +146,24 @@ export async function subirArchivo(carpeta, archivo) {
 export const urlArchivo = async ruta => ok(await supabase.storage.from('contable').createSignedUrl(ruta, 900)).signedUrl
 export const borrarArchivo = async ruta => { if (ruta) await supabase.storage.from('contable').remove([ruta]) }
 
+// ── Deudas (los mismos fiados del POS: debtors + debt_movements, por funciones contable_deuda*) ─────────────
+export const deudores = async () => ok(await supabase.rpc('contable_deudores', { p_restaurante: rid() }))
+export const historialDeuda = async id => ok(await supabase.rpc('contable_deuda_historial', { p_deudor: id }))
+export const guardarDeudor = async ({ id = null, nombre, telefono, monto = 0, nota = '' }) =>
+  ok(await supabase.rpc('contable_deudor_guardar', { p_id: id, p_restaurante: rid(), p_nombre: nombre, p_telefono: telefono, p_monto: monto, p_nota: nota }))
+// tipo: 'debt' (agregar deuda) | 'payment' (abono). Devuelve el saldo nuevo.
+export const moverDeuda = async (id, tipo, monto, nota) =>
+  ok(await supabase.rpc('contable_deuda_mover', { p_deudor: id, p_tipo: tipo, p_monto: monto, p_nota: nota }))
+export const anularMovimiento = async id => ok(await supabase.rpc('contable_deuda_anular', { p_movimiento: id }))
+export const borrarDeudor = async id => ok(await supabase.rpc('contable_deudor_borrar', { p_deudor: id }))
+export const hojaDeudas = lista => ({
+  nombre: 'Deudas',
+  columnas: [{ titulo: 'Nombre', ancho: 26 }, { titulo: 'Teléfono', ancho: 14 }, { titulo: 'Debe', tipo: 'dinero', ancho: 14 },
+    { titulo: 'Total fiado', tipo: 'dinero', ancho: 14 }, { titulo: 'Total abonado', tipo: 'dinero', ancho: 15 }, { titulo: 'Último movimiento', tipo: 'fecha', ancho: 16 }],
+  filas: lista.map(d => [d.nombre, d.telefono || '', num(d.saldo), num(d.fiado_total), num(d.abonado_total), d.ultimo ? fechaCO(d.ultimo) : '']),
+  total: ['Total', '', lista.reduce((s, d) => s + num(d.saldo), 0), lista.reduce((s, d) => s + num(d.fiado_total), 0), lista.reduce((s, d) => s + num(d.abonado_total), 0), ''],
+})
+
 // ── Resumen del mes ─────────────────────────────────────────────────────────
 export async function resumenDelMes(mes) {
   const [cierres, gastos, nominas, cierresPrevios] = await Promise.all([
