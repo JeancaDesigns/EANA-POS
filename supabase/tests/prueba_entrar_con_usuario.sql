@@ -27,11 +27,12 @@ revoke all on function public.correo_para_entrar(text, text) from public;
 grant execute on function public.correo_para_entrar(text, text) to anon, authenticated;
 
 do $$
-declare r text := ''; u record;
+declare r text := ''; u record; lista jsonb;
 begin
+  select jsonb_agg(jsonb_build_object('username', x.username, 'slug', rs.slug)) into lista
+  from public.users x join public.restaurants rs on rs.id = x.restaurant_id where x.username is not null;
   execute 'set local role anon';
-  for u in select x.username, rs.slug from (select username, restaurant_id from public.users where username is not null) x
-           join public.restaurants rs on rs.id = x.restaurant_id loop
+  for u in select e ->> 'username' as username, e ->> 'slug' as slug from jsonb_array_elements(lista) e loop
     r := r || ' || ' || u.username || '@' || u.slug || ' → propio=' || (public.correo_para_entrar(u.slug, upper(u.username)) is not null)
       || ' otro=' || (public.correo_para_entrar(case when u.slug = 'social' then 'benditas-papas' else 'social' end, u.username) is not null);
   end loop;
