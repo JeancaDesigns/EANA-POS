@@ -105,9 +105,14 @@ html, body {
 #zona-impresion * { color: #000 !important; background: transparent !important; }
 #zona-impresion .t-centro { text-align: center; }
 /* Los dos logos en columnas iguales: la × queda en el centro exacto */
-#zona-impresion .t-logos { display: grid; grid-template-columns: 1.3fr auto 1fr; align-items: center; gap: 2.5mm; margin-bottom: 2mm; }
-#zona-impresion .t-lado { display: flex; justify-content: center; text-align: center; }
+/* minmax(0, 1fr): las dos mitades miden lo mismo aunque un logo sea más ancho (con 1fr el más ancho
+   estiraba su columna y la × quedaba corrida). Misma altura para los dos, cada uno pegado hacia la ×. */
+#zona-impresion .t-logos { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: center; gap: 4mm; margin-bottom: 2mm; }
+#zona-impresion .t-lado { display: flex; justify-content: center; text-align: center; min-width: 0; }
 #zona-impresion .t-logo { display: block; width: 100%; max-height: 16mm; object-fit: contain; }
+#zona-impresion .t-logos .t-logo { height: 14mm; max-height: 14mm; }
+#zona-impresion .t-logos .t-lado:first-child .t-logo { object-position: right center; }
+#zona-impresion .t-logos .t-lado:last-child .t-logo { object-position: left center; }
 /* Solo el logo del restaurante: centrado y más grande */
 #zona-impresion .t-logo-solo { display: flex; justify-content: center; margin-bottom: 2mm; }
 #zona-impresion .t-logo-solo .t-logo { width: 62%; max-height: 22mm; }
