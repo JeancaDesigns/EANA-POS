@@ -481,7 +481,7 @@ export default function CajeroHome() {
       is_delivery: false,
     }
     const items = Object.entries(seleccion).filter(([, n]) => n > 0).map(([id, qty]) => ({ id, qty }))
-    let ticket = null
+    if (ventaEfectivo + tipCash > 0) abrirCajon() // entra efectivo: el cajón se abre ya, sin esperar a internet
     try {
       if (!usaCocina()) {
         const { error } = await marcarListoYDescontar({ orderId: cobrarOrder.id })
@@ -489,14 +489,15 @@ export default function CajeroHome() {
       }
       const { error } = await supabase.rpc('pagar_productos', { p_pago: pago, p_items: items })
       if (error) throw new Error(error.message)
-      if (ventaEfectivo + tipCash > 0) abrirCajon() // entra efectivo: se abre el cajón
-      ticket = ticketCobro({
+      const ticket = ticketCobro({
         restaurante,
         order: baseCobro,
         deliveryFee,
         pago: { efectivo, transferencia, recibido, propina: propinaNum },
         atendio: user?.name,
       })
+      // Imprimir apenas quedó registrado
+      ofrecerImpresion('alCobrar', ticket, { titulo: 'Pago registrado', mensaje: '¿Imprimir el comprobante de lo que pagó?' })
       limpiarCobro()
     } catch (err) {
       avisar(err.message || 'No se pudo cobrar. Intenta de nuevo.')
@@ -505,7 +506,6 @@ export default function CajeroHome() {
       refetch()
       caja.refresh()
     }
-    if (ticket) ofrecerImpresion('alCobrar', ticket, { titulo: 'Pago registrado', mensaje: '¿Imprimir el comprobante de lo que pagó?' })
   }
 
   async function handleCobrar() {
@@ -531,10 +531,11 @@ export default function CajeroHome() {
       return
     }
     setProcesando(true)
-    let ticket = null // comprobante para imprimir si el cobro sale bien
     // La propina no es venta: cash/transfer guardan solo la venta y la propina va aparte
     const { tipCash, tipTransfer, ventaEfectivo, ventaTransfer } =
       separarPropina(parseInt(efectivo) || 0, parseInt(transferencia) || 0, propinaNum)
+    // Entra efectivo: el cajón se abre ya, sin esperar a internet (como en un POS de caja)
+    if (ventaEfectivo + tipCash > 0) abrirCajon()
     const payment = {
       // id fijo por cobro: si algo falla y se reintenta, el pago no se duplica
       id: paymentId || newId(),
@@ -554,9 +555,20 @@ export default function CajeroHome() {
         // Cada paso se verifica: antes, si fallaba el pago el pedido igual quedaba "pagado"
         const fail = (msg, error) => { throw new Error(`${msg}${error?.message ? `: ${error.message}` : ''}`) }
 
+        const conDescuento = canDiscount && (Number(discountValue) > 0 || Number(cobrarOrder.discount_value) > 0)
+        if (!(fiado && debtorName.trim() && debtValue > 0)) {
+          // Cobro normal: todo en una sola llamada al servidor (descuento, inventario, pago, pedido y mesa)
+          const { error } = await supabase.rpc('cobrar_pedido', {
+            p_pago: payment,
+            p_descuento: conDescuento ? { type: discountType, value: Number(discountValue) || 0 } : null,
+            p_marcar_listo: !usaCocina(),
+          })
+          if (error) fail('No se pudo cobrar', error)
+        } else {
+        // Con fiado: paso a paso como antes (es poco común)
         // Guardar el descuento en el pedido (solo admin/dev; la BD también lo valida vía trigger).
         // También cuando lo quitan (0), para que el pedido no quede con un descuento que no se aplicó.
-        if (canDiscount && (Number(discountValue) > 0 || Number(cobrarOrder.discount_value) > 0)) {
+        if (conDescuento) {
           const { error } = await supabase.from('orders')
             .update({ discount_type: discountType, discount_value: Number(discountValue) || 0 })
             .eq('id', cobrarOrder.id)
@@ -624,6 +636,7 @@ export default function CajeroHome() {
 
         // La mesa de domicilio la comparten varios pedidos: solo se libera si no queda ninguno activo
         await liberarMesaSiQuedaVacia(cobrarOrder.table_id, cobrarOrder.id)
+        }
 
       } else {
         // Offline — cola de sincronización (sin cocina: primero marcar las líneas como listas)
@@ -641,8 +654,7 @@ export default function CajeroHome() {
         })
       }
 
-      if (ventaEfectivo + tipCash > 0) abrirCajon() // entra efectivo: se abre el cajón
-      ticket = ticketCobro({
+      const ticket = ticketCobro({
         restaurante,
         order: cobrarOrderConDescuento,
         deliveryFee,
@@ -652,6 +664,8 @@ export default function CajeroHome() {
         },
         atendio: user?.name,
       })
+      // Imprimir apenas quedó registrado (antes esperaba a que se refrescara la caja)
+      ofrecerImpresion('alCobrar', ticket, { titulo: 'Cobro registrado', mensaje: '¿Imprimir el comprobante para el cliente?' })
 
       limpiarCobro()
     } catch (err) {
@@ -661,8 +675,6 @@ export default function CajeroHome() {
       refetch()
       caja.refresh()
     }
-    // Según la preferencia de este equipo: imprimir siempre, nunca o preguntar
-    if (ticket) ofrecerImpresion('alCobrar', ticket, { titulo: 'Cobro registrado', mensaje: '¿Imprimir el comprobante para el cliente?' })
   }
 
 
@@ -674,6 +686,7 @@ export default function CajeroHome() {
     if (!isOnline) { avisar('El abono necesita conexión a internet'); return }
     if (monto >= total) { avisar(`El abono debe ser menor que lo que falta (${money(total)}). Si pagan todo, usa Cobrar.`); return }
     setProcesando(true)
+    if (abonoMetodo === 'cash') abrirCajon() // el cajón se abre ya, sin esperar a internet
     try {
       const { error } = await supabase.from('payments').insert({
         id: newId(),
@@ -690,7 +703,6 @@ export default function CajeroHome() {
         is_delivery: cobrarOrder.delivery_type === 'delivery' && !!cobrarOrder.table?.is_delivery,
       })
       if (error) throw new Error('No se pudo registrar el abono: ' + error.message)
-      if (abonoMetodo === 'cash') abrirCajon()
       avisar(`Abono de ${money(monto)} registrado. Quedan ${money(total - monto)} por cobrar en ${orderTitle(cobrarOrder)}.`, { titulo: 'Abono registrado' })
       limpiarCobro()
     } catch (err) {
