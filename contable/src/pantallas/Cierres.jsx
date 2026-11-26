@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { useCarga } from '../useCarga.js'
 import { cierresDelMes, guardarCierre, borrarCierre, totalesCierres, diasSinCierre, ventasDe, diferenciaDe, hojaCierres, subirArchivo, borrarArchivo, nombreArchivo } from '../datos.js'
 import { mesActual, mesVecino, nombreMesCap, nombreMes, fechaConDia, fechaLarga, fechaCorta, hoyCO, conPuntos, aNumero, num, dinero, mensajeError, momento } from '../util.js'
@@ -6,6 +6,7 @@ import { descargarExcel } from '../xlsx.js'
 import Icono from '../iconos.jsx'
 import { Cabecera, SelectorPeriodo, Estado, Dinero, BotonExcel, Vacio, Dialogo, Confirmar, Campo, CampoDinero, CampoArchivo, VerArchivo } from '../ui.jsx'
 import { useAviso } from '../avisos.js'
+import { textoDePdf, interpretarCierre } from '../importarCierre.js'
 
 export default function Cierres() {
   const [mes, setMes] = useState(mesActual)
@@ -13,6 +14,34 @@ export default function Cierres() {
   const [editando, setEditando] = useState(null)
   const [viendo, setViendo] = useState(null) // cierre del POS (solo lectura)
   const abrir = c => (c.origen === 'pos' ? setViendo(c) : setEditando(c))
+  const avisar = useAviso()
+  const elegirPdf = useRef(null)
+  const [leyendo, setLeyendo] = useState(false)
+
+  // Reporte de cierre en PDF (WPOSS u otro): se lee aquí y abre el formulario lleno para revisarlo
+  async function importarPdf(archivo) {
+    if (!archivo) return
+    setLeyendo(true)
+    try {
+      const texto = await textoDePdf(archivo)
+      if (!texto.trim()) throw new Error('El PDF no tiene texto (parece una imagen escaneada): registre el cierre a mano y adjúntelo.')
+      const v = interpretarCierre(texto)
+      const fecha = v.fecha || hoyCO()
+      const previo = (cierres || []).find(c => c.origen !== 'pos' && c.fecha === fecha)
+      const campos = Object.fromEntries(['efectivo', 'tarjeta', 'transferencia', 'otros', 'propinas', 'caja_esperada', 'caja_contada'].filter(k => v[k] != null).map(k => [k, v[k]]))
+      setEditando({
+        ...(previo || {}), fecha, ...campos,
+        notas: previo?.notas || 'Importado del reporte de cierre (PDF)',
+        _archivo: archivo, _importe: { texto, encontrados: v.encontrados, total: v.total, sinFecha: !v.fecha },
+      })
+      if (!Object.keys(campos).length) avisar('No encontré valores en el PDF: llénelos a mano con el texto que se muestra', 'error')
+    } catch (e) {
+      avisar(e.message || 'No se pudo leer el PDF', 'error')
+    } finally {
+      setLeyendo(false)
+      if (elegirPdf.current) elegirPdf.current.value = ''
+    }
+  }
   const cierres = carga.datos
   const t = cierres ? totalesCierres(cierres) : null
   const faltan = cierres ? diasSinCierre(mes, cierres) : []
@@ -23,6 +52,8 @@ export default function Cierres() {
       <Cabecera titulo="Cierres de caja" descripcion="Las cajas que se cierran en el POS aparecen solas; los días sin POS se registran a mano.">
         <SelectorPeriodo texto={nombreMesCap(mes)} onAnterior={() => setMes(mesVecino(mes, -1))} onSiguiente={() => setMes(mesVecino(mes, 1))} sinSiguiente={mes >= mesActual()} />
         {cierres?.length > 0 && <BotonExcel onClick={() => descargarExcel([{ ...hojaCierres(cierres), titulo: `Cierres de caja — ${nombreMesCap(mes)}` }], `${nombreArchivo()} - Cierres ${mes}`)} />}
+        <button className="btn" onClick={() => elegirPdf.current?.click()} disabled={leyendo}><Icono n="documento" tam={18} />{leyendo ? 'Leyendo PDF…' : 'Importar PDF de cierre'}</button>
+        <input ref={elegirPdf} type="file" accept="application/pdf,.pdf" className="oculto" onChange={e => importarPdf(e.target.files[0])} aria-label="Reporte de cierre en PDF" />
         <button className="btn primario" onClick={() => nuevo()}><Icono n="mas" tam={18} />Registrar cierre</button>
       </Cabecera>
 
@@ -115,6 +146,24 @@ function DetallePos({ c, onCerrar }) {
   )
 }
 
+// Lo que se leyó del PDF: qué línea dio cada valor y si la suma cuadra con el total del reporte
+const NOMBRE_CAMPO = { efectivo: 'Efectivo', tarjeta: 'Tarjeta', transferencia: 'Transferencia', otros: 'Otros', propinas: 'Propinas', caja_esperada: 'Efectivo esperado', caja_contada: 'Efectivo contado', total: 'Total del reporte' }
+function LeidoDelPdf({ importe, total }) {
+  const { encontrados, texto, sinFecha } = importe
+  const cuadra = importe.total == null || Math.abs(importe.total - total) < 1
+  return (
+    <div className="leido-pdf">
+      <p className="leido-titulo"><Icono n="documento" tam={16} />Leído del PDF: revise los valores antes de guardar</p>
+      {sinFecha && <p className="mensaje aviso"><Icono n="alerta" tam={16} />No encontré la fecha en el reporte: quedó la de hoy. Cámbiela si no es.</p>}
+      {!cuadra && <p className="mensaje aviso"><Icono n="alerta" tam={16} />El reporte dice total {dinero(importe.total)} y los medios de pago suman {dinero(total)}. Revise si falta algún medio.</p>}
+      {Object.keys(encontrados).length > 0 && (
+        <ul>{Object.entries(encontrados).map(([k, linea]) => <li key={k}><b>{NOMBRE_CAMPO[k]}</b><span>{linea}</span></li>)}</ul>
+      )}
+      <details><summary>Ver todo el texto del PDF</summary><pre>{texto}</pre></details>
+    </div>
+  )
+}
+
 const aTexto = v => (v === null || v === undefined || v === '' ? '' : conPuntos(String(Math.round(num(v)))))
 
 function FormCierre({ inicial, onCerrar }) {
@@ -124,7 +173,7 @@ function FormCierre({ inicial, onCerrar }) {
     efectivo: aTexto(inicial.efectivo), tarjeta: aTexto(inicial.tarjeta), transferencia: aTexto(inicial.transferencia), otros: aTexto(inicial.otros),
     propinas: aTexto(inicial.propinas), caja_esperada: aTexto(inicial.caja_esperada), caja_contada: aTexto(inicial.caja_contada),
   }))
-  const [archivo, setArchivo] = useState(null)
+  const [archivo, setArchivo] = useState(inicial._archivo || null)
   const [quitar, setQuitar] = useState(false)
   const [guardando, setGuardando] = useState(false)
   const [error, setError] = useState('')
@@ -199,6 +248,7 @@ function FormCierre({ inicial, onCerrar }) {
             )}
           </fieldset>
 
+          {inicial._importe && <LeidoDelPdf importe={inicial._importe} total={total} />}
           <CampoArchivo etiqueta="Resumen del cierre" ruta={ruta} archivo={archivo} onArchivo={a => { setArchivo(a); setQuitar(false) }} onQuitar={() => { setArchivo(null); setQuitar(true) }} />
           <Campo etiqueta="Observaciones" opcional ancho><textarea rows={2} value={f.notas} onChange={e => cambia('notas')(e.target.value)} placeholder="Novedades del día, explicación de diferencias…" /></Campo>
           {error && <p className="mensaje error"><Icono n="alerta" tam={18} />{error}</p>}
