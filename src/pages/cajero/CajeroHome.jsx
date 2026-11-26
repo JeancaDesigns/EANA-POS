@@ -219,7 +219,11 @@ export default function CajeroHome() {
   const [corrigiendo, setCorrigiendo] = useState(null)
   const [bajas, setBajas] = useState(0)
   const restaurante = restauranteTicket()
-  const { orders, refetch } = useCajaOrders(user?.restaurant_id)
+  const { orders: todosLosPedidos, refetch } = useCajaOrders(user?.restaurant_id)
+  // Pedidos ya cobrados en pantalla: se ocultan ya (mientras se guardan por detrás), para que nadie los cobre dos
+  // veces. Si el servidor rechaza el cobro, el pedido vuelve a la lista.
+  const [guardando, setGuardando] = useState(() => new Set())
+  const orders = guardando.size ? todosLosPedidos.filter(o => !guardando.has(o.id)) : todosLosPedidos
   // Cobrar un pedido lo saca de la lista: buen momento para revisar el inventario
   const porPedirLista = usePorPedir(user?.restaurant_id, orders.length + bajas * 1000)
   const { count: deliveryCount } = useDeliveryCount(user?.restaurant_id)
@@ -550,21 +554,59 @@ export default function CajeroHome() {
       voided: false,
       is_delivery: cobrarOrder.delivery_type === 'delivery' && !!cobrarOrder.table?.is_delivery,
     }
+    const hacerTicket = () => ticketCobro({
+      restaurante,
+      order: cobrarOrderConDescuento,
+      deliveryFee,
+      pago: {
+        efectivo, transferencia, recibido, propina: propinaNum,
+        fiado: debtValue, deudor: fiado ? debtorName.trim() : null,
+      },
+      atendio: user?.name,
+    })
+
+    // Cobro normal con internet: como un POS de caja, no se espera al servidor. El cajón ya abrió, el ticket sale
+    // y la pantalla queda lista para el siguiente; el cobro se guarda por detrás en una sola llamada. El pago tiene
+    // id fijo, así que reintentarlo no lo duplica. Si se cae el internet, queda en la cola sin conexión; si el
+    // servidor lo rechaza, se avisa para volver a cobrarlo.
+    if (isOnline && !(fiado && debtorName.trim() && debtValue > 0)) {
+      const orden = cobrarOrder
+      setGuardando(g => new Set(g).add(orden.id))
+      const conDescuento = canDiscount && (Number(discountValue) > 0 || Number(cobrarOrder.discount_value) > 0)
+      const args = {
+        p_pago: payment,
+        p_descuento: conDescuento ? { type: discountType, value: Number(discountValue) || 0 } : null,
+        p_marcar_listo: !usaCocina(),
+      }
+      ofrecerImpresion('alCobrar', hacerTicket(), { titulo: 'Cobro registrado', mensaje: '¿Imprimir el comprobante para el cliente?' })
+      limpiarCobro()
+      setProcesando(false)
+      const alColaSinConexion = async () => {
+        const ahora = new Date().toISOString()
+        if (!usaCocina()) await db.pendingOperations.add({ type: 'mark_order_done', payload: { orderId: orden.id, status: 'delivered', delivered_at: ahora }, created_at: ahora })
+        await db.pendingOperations.add({ type: 'register_payment', payload: { ...payment, paid_at: ahora }, created_at: ahora })
+        avisar(`Sin conexión: el cobro de ${orderTitle(orden)} quedó guardado en este equipo y se sube solo cuando vuelva el internet.`)
+      }
+      supabase.rpc('cobrar_pedido', args)
+        .then(({ error }) => {
+          if (!error) return
+          const sinRed = !error.code && /fetch|network|timeout|load failed|abort/i.test(error.message || '')
+          if (sinRed) return alColaSinConexion()
+          setGuardando(g => { const n = new Set(g); n.delete(orden.id); return n }) // vuelve a la lista para cobrarlo
+          avisar(`El cobro de ${orderTitle(orden)} NO se guardó: ${error.message}. Ábrelo y cóbralo de nuevo.`, { titulo: 'Revisa este cobro' })
+        })
+        .catch(() => alColaSinConexion())
+        .finally(() => { refetch(); caja.refresh() })
+      return
+    }
+
     try {
       if (isOnline) {
-        // Cada paso se verifica: antes, si fallaba el pago el pedido igual quedaba "pagado"
+        // Con fiado: cada paso se verifica (antes, si fallaba el pago el pedido igual quedaba "pagado")
         const fail = (msg, error) => { throw new Error(`${msg}${error?.message ? `: ${error.message}` : ''}`) }
 
         const conDescuento = canDiscount && (Number(discountValue) > 0 || Number(cobrarOrder.discount_value) > 0)
-        if (!(fiado && debtorName.trim() && debtValue > 0)) {
-          // Cobro normal: todo en una sola llamada al servidor (descuento, inventario, pago, pedido y mesa)
-          const { error } = await supabase.rpc('cobrar_pedido', {
-            p_pago: payment,
-            p_descuento: conDescuento ? { type: discountType, value: Number(discountValue) || 0 } : null,
-            p_marcar_listo: !usaCocina(),
-          })
-          if (error) fail('No se pudo cobrar', error)
-        } else {
+        {
         // Con fiado: paso a paso como antes (es poco común)
         // Guardar el descuento en el pedido (solo admin/dev; la BD también lo valida vía trigger).
         // También cuando lo quitan (0), para que el pedido no quede con un descuento que no se aplicó.
@@ -654,18 +696,8 @@ export default function CajeroHome() {
         })
       }
 
-      const ticket = ticketCobro({
-        restaurante,
-        order: cobrarOrderConDescuento,
-        deliveryFee,
-        pago: {
-          efectivo, transferencia, recibido, propina: propinaNum,
-          fiado: debtValue, deudor: fiado ? debtorName.trim() : null,
-        },
-        atendio: user?.name,
-      })
-      // Imprimir apenas quedó registrado (antes esperaba a que se refrescara la caja)
-      ofrecerImpresion('alCobrar', ticket, { titulo: 'Cobro registrado', mensaje: '¿Imprimir el comprobante para el cliente?' })
+      // Imprimir apenas quedó registrado
+      ofrecerImpresion('alCobrar', hacerTicket(), { titulo: 'Cobro registrado', mensaje: '¿Imprimir el comprobante para el cliente?' })
 
       limpiarCobro()
     } catch (err) {
