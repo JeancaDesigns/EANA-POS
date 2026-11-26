@@ -2,6 +2,7 @@ import { Routes, Route, Navigate, useNavigate } from 'react-router-dom'
 import { useEffect, useState, useCallback } from 'react'
 import { useAuthStore, signOutAndClear, cambiarRestaurante } from './store/authStore'
 import { useInactivityTimer } from './hooks/useInactivityTimer'
+import { useCajaAbierta } from './hooks/useCajaAbierta'
 import { useLocation, useParams } from 'react-router-dom'
 import { supabase } from './supabaseClient'
 import Login from './pages/Login'
@@ -159,8 +160,12 @@ export default function App() {
   // La pantalla de cocina y la estación de impresión suelen estar fijas y sin tocar: si se
   // cierra la sesión dejan de llegar (o de imprimirse) las comandas. Allí no aplica el cierre por inactividad.
   const isKitchenScreen = location.pathname.endsWith('/cocina')
+  // Meseros (sin rol de caja, admin ni dev): no se les cierra la sesión por inactividad;
+  // en cambio, solo pueden usar el sistema mientras haya una caja abierta.
+  const soloMesero = !!user?.roles?.includes('mesero') && !user.roles.some(r => ['admin', 'cajero', 'dev'].includes(r))
+  const cajaAbierta = useCajaAbierta(soloMesero && !isPublicRoute ? user.restaurant_id : null)
   const { showWarning, countdown, cancelLogout } = useInactivityTimer(
-    user && !isPublicRoute && !isKitchenScreen && !esEstacionImpresion ? handleInactivityLogout : null
+    user && !isPublicRoute && !isKitchenScreen && !esEstacionImpresion && !soloMesero ? handleInactivityLogout : null
   )
 
   useEffect(() => {
@@ -262,6 +267,20 @@ export default function App() {
       </div>
 
       {!isPublicRoute && user && <NavBar />}
+
+      {/* ── Mesero con la caja cerrada: no hay nada que hacer hasta que la abran ── */}
+      {soloMesero && !isPublicRoute && cajaAbierta === false && (
+        <div className="fixed inset-0 z-[150] bg-canvas flex flex-col items-center justify-center gap-5 p-6 text-center">
+          <span className="w-16 h-16 rounded-full bg-zinc-100 border border-zinc-200 flex items-center justify-center text-3xl" aria-hidden="true">🔒</span>
+          <div>
+            <h2 className="text-xl font-extrabold tracking-tight text-zinc-900">La caja está cerrada</h2>
+            <p className="text-sm text-zinc-500 mt-1 max-w-xs">Cuando abran la caja, esta pantalla se quita sola y puedes tomar pedidos.</p>
+          </div>
+          <button onClick={handleInactivityLogout} className="h-11 px-5 rounded-xl border border-zinc-300 bg-surface text-sm font-bold text-zinc-700">
+            Cerrar sesión
+          </button>
+        </div>
+      )}
 
       {/* ── Modal inactividad ── */}
       {showWarning && user && !isPublicRoute && (

@@ -37,11 +37,28 @@ export default function Login() {
     setLoading(true)
     setError('')
 
+    // Se puede entrar con el usuario (sin @) o con el correo completo
+    let correo = email.trim()
+    if (correo && !correo.includes('@')) {
+      const { data: encontrado, error: errorUsuario } = await supabase.rpc('correo_para_entrar', { p_slug: slug, p_usuario: correo })
+      if (errorUsuario && /fetch|network/i.test(errorUsuario.message || '')) {
+        setError('Sin conexión: no se pudo verificar tu usuario. Intenta de nuevo.')
+        setLoading(false)
+        return
+      }
+      if (!encontrado) {
+        setError('Usuario o contraseña incorrectos')
+        setLoading(false)
+        return
+      }
+      correo = encontrado
+    }
+
     const { data: authData, error: authError } =
-      await supabase.auth.signInWithPassword({ email, password })
+      await supabase.auth.signInWithPassword({ email: correo, password })
 
     if (authError || !authData.user) {
-      setError('Credenciales incorrectas')
+      setError('Usuario o contraseña incorrectos')
       setLoading(false)
       return
     }
@@ -132,11 +149,14 @@ export default function Login() {
             className="bg-surface border border-zinc-200 rounded-2xl shadow-card p-6 flex flex-col gap-4"
           >
             <label className="flex flex-col gap-1.5">
-              <span className="text-sm font-semibold text-zinc-700">Correo electrónico</span>
+              <span className="text-sm font-semibold text-zinc-700">Usuario</span>
               <input
-                type="email"
+                type="text"
                 autoComplete="username"
-                placeholder="correo@empresa.com"
+                autoCapitalize="none"
+                autoCorrect="off"
+                spellCheck={false}
+                placeholder="Tu usuario (o tu correo)"
                 value={email}
                 onChange={e => setEmail(e.target.value)}
                 className={inputClass}
