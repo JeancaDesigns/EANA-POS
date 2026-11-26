@@ -24,11 +24,7 @@ export default function Login() {
   // sin esperar al login
   useEffect(() => {
     async function loadRestaurantInfo() {
-      const { data } = await supabase
-        .from('restaurants')
-        .select('name, logo_url, theme')
-        .eq('slug', slug)
-        .single()
+      const { data } = await supabase.rpc('restaurante_publico', { p_slug: slug })
 
       if (data) {
         setRestaurantInfo(data)

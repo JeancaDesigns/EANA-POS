@@ -10,10 +10,7 @@ export default function RestaurantSelector() {
 
   useEffect(() => {
     async function fetch() {
-      const { data } = await supabase
-        .from('restaurants')
-        .select('id, name, slug')
-        .order('name')
+      const { data } = await supabase.rpc('restaurantes_publicos')
       setRestaurants(data || [])
       setLoading(false)
     }
