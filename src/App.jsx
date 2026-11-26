@@ -31,11 +31,8 @@ function SlugGuard({ children }) {
   useEffect(() => {
     let vivo = true
     async function validate() {
-      const { data, error } = await supabase
-        .from('restaurants')
-        .select('slug')
-        .eq('slug', slug)
-        .maybeSingle()
+      // Por la función pública: con sesión, la tabla solo deja ver los restaurantes propios
+      const { data, error } = await supabase.rpc('restaurante_publico', { p_slug: slug })
       if (!vivo) return
       // Sin conexión no se puede saber: se deja pasar (antes mostraba "no encontrado" y
       // bloqueaba el POS sin internet). Solo un enlace que de verdad no existe se rechaza.

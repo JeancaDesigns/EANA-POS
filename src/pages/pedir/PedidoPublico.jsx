@@ -275,8 +275,8 @@ export default function PedidoPublico() {
     let vivo = true
 
     async function fetchData() {
-      const { data: restaurantData } = await supabase
-        .from('restaurants').select('id, name, slug, logo_url, theme, currency, opening_time, closing_time, delivery_fee, nequi_number, bre_b_key, whatsapp, address, instagram, active').eq('slug', slug).single()
+      // Solo los datos públicos, aunque el equipo tenga sesión de otro restaurante
+      const { data: restaurantData } = await supabase.rpc('restaurante_publico', { p_slug: slug })
       if (!vivo) return
       if (!restaurantData) { setNotFound(true); return }
       setRestaurant(restaurantData)

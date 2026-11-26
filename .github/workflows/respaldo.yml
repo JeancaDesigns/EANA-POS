@@ -1,0 +1,51 @@
+# Respaldo diario de la base de datos del POS (Supabase App-POS).
+# El plan gratis de Supabase no guarda copias que se puedan bajar: esto saca una cada madrugada
+# (3:17 a. m. hora de Colombia) y la deja como "artifact" de esta acción por 30 días.
+# El repo es privado: solo Jeanca puede bajarla (Actions → Respaldo diario → la corrida → Artifacts).
+#
+# Restaurar (en un proyecto nuevo o en uno de prueba, nunca a ciegas en producción):
+#   pg_restore --no-owner --no-privileges -d "<url de la base>" pos-AAAA-MM-DD.dump
+#
+# Usa el mismo secreto que las migraciones: SUPABASE_DB_URL.
+name: Respaldo diario
+
+on:
+  schedule:
+    - cron: '17 8 * * *' # 3:17 a. m. Colombia
+  workflow_dispatch:
+
+concurrency:
+  group: respaldo-pos
+  cancel-in-progress: false
+
+jobs:
+  respaldo:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Instalar pg_dump
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq postgresql-client
+          pg_dump --version
+
+      - name: Sacar la copia
+        env:
+          DB: ${{ secrets.SUPABASE_DB_URL }}
+        run: |
+          set -euo pipefail
+          if [ -z "$DB" ]; then echo "::error::Falta el secreto SUPABASE_DB_URL"; exit 1; fi
+          fecha=$(TZ=America/Bogota date +%F)
+          mkdir respaldo
+          # Todo lo del POS y de Cuentas (tablas, datos, funciones, políticas)
+          pg_dump "$DB" --no-owner --no-privileges --schema=public -Fc -f "respaldo/pos-$fecha.dump"
+          # Las cuentas de inicio de sesión (si el rol no puede leerlas, se sigue sin ellas)
+          pg_dump "$DB" --no-owner --no-privileges --data-only --table=auth.users --table=auth.identities \
+            -Fc -f "respaldo/cuentas-$fecha.dump" || { echo "::warning::No se pudieron copiar las cuentas (auth)"; rm -f "respaldo/cuentas-$fecha.dump"; }
+          ls -lh respaldo
+          echo "### Respaldo $fecha" >> "$GITHUB_STEP_SUMMARY"
+          ls -lh respaldo | tail -n +2 | awk '{print "- " $9 ": " $5}' >> "$GITHUB_STEP_SUMMARY"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: respaldo-pos
+          path: respaldo/
+          retention-days: 30
