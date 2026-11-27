@@ -14,6 +14,7 @@ import { liberarMesaSiQuedaVacia, pideNombre, nombreMesa } from '../../utils/mes
 import { inicioJornada } from '../../utils/jornada'
 import { usaCocina } from '../../utils/cocina'
 import { marcarListoYDescontar } from '../../utils/inventario'
+import { rondasDe } from '../../utils/rondas'
 import { useCajaResumen } from '../../hooks/useCajaResumen'
 import { Bell, Search, Printer, QrCode } from 'lucide-react'
 import QrTurnos from '../../components/QrTurnos'
@@ -242,6 +243,8 @@ export default function CajeroHome() {
   const [cobrarOrder, setCobrarOrder] = useState(null) // lo que falta por pagar (pendienteDePago)
   // Pagar por producto: { [order_item.id]: unidades } (null = cobrar todo lo que falta)
   const [seleccion, setSeleccion] = useState(null)
+  // Cuenta por rondas (pedido inicial y cada adición, con su hora y quién la pidió)
+  const [verRondas, setVerRondas] = useState(false)
   const [paymentId, setPaymentId] = useState(null)
   const [efectivo, setEfectivo] = useState('')
   const [transferencia, setTransferencia] = useState('')
@@ -1171,8 +1174,39 @@ export default function CajeroHome() {
                     </button>
                   </div>
                 )}
+                {!seleccion && rondasDe(cobrarOrder.items).length > 1 && (
+                  <div className="px-4 pt-3 pb-1 flex items-center justify-between gap-3">
+                    <span className="text-xs text-zinc-500 min-w-0">{rondasDe(cobrarOrder.items).length} rondas</span>
+                    <button type="button" onClick={() => setVerRondas(v => !v)} aria-pressed={verRondas}
+                      className={`h-9 px-3 rounded-xl text-sm font-bold border transition-colors whitespace-nowrap shrink-0 ${verRondas ? 'bg-zinc-900 text-surface border-zinc-900' : 'border-zinc-300 bg-surface text-zinc-700 hover:bg-zinc-50'}`}>
+                      {verRondas ? 'Ver todo junto' : 'Ver por rondas'}
+                    </button>
+                  </div>
+                )}
+                {!seleccion && verRondas && rondasDe(cobrarOrder.items).length > 1 ? (
+                  <ol className="px-4 pb-1">
+                    {rondasDe(cobrarOrder.items, cobrarOrder.comentario).map(ronda => (
+                      <li key={ronda.numero} className="py-2.5 border-b border-zinc-100">
+                        <div className="flex items-baseline gap-2">
+                          <span className="text-xs font-bold text-zinc-500 uppercase tracking-wider">Ronda {ronda.numero}</span>
+                          {ronda.hora && <span className="text-xs text-zinc-400">{ronda.hora.toLocaleTimeString('es-CO', { timeZone: 'America/Bogota', hour: 'numeric', minute: '2-digit' })}</span>}
+                          {ronda.quien && <span className="text-xs font-semibold text-[var(--brand-text)] truncate">· {ronda.quien}</span>}
+                          <span className="ml-auto font-mono text-sm font-semibold text-zinc-800 tabular">{money(ronda.total)}</span>
+                        </div>
+                        <ul className="mt-1">
+                          {ronda.lineas.map(item => (
+                            <li key={item.clave} className="flex items-baseline gap-3 py-0.5">
+                              <span className="font-mono text-xs font-semibold text-zinc-500 w-6 shrink-0">{item.quantity}×</span>
+                              <span className="flex-1 text-sm text-zinc-700">{item.product.name}{nombreVariante(item.variant) ? ` · ${nombreVariante(item.variant)}` : ''}</span>
+                            </li>
+                          ))}
+                        </ul>
+                      </li>
+                    ))}
+                  </ol>
+                ) : null}
                 <ul className="px-4">
-                  {agruparLineas(cobrarOrder.items.filter(i => i.status !== 'cancelled'), { conEstado: false }).map(item => {
+                  {!(!seleccion && verRondas && rondasDe(cobrarOrder.items).length > 1) && agruparLineas(cobrarOrder.items.filter(i => i.status !== 'cancelled'), { conEstado: false }).map(item => {
                     // Líneas iguales juntas; al pagar por producto, lo elegido se reparte entre ellas en orden
                     const max = Number(item.quantity)
                     const n = item.items.reduce((s, x) => s + (seleccion?.[x.id] || 0), 0)

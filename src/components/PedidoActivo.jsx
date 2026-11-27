@@ -427,7 +427,7 @@ export default function PedidoActivo({ table, orderId = null, onClose, onCobrar 
             {comentarioDraft !== null ? (
               <div className="flex flex-col gap-2">
                 <textarea autoFocus rows={3} maxLength={2000} value={comentarioDraft} onChange={e => setComentarioDraft(e.target.value)}
-                  placeholder="Ej.: 1 ronda de 6 cervezas por Juan"
+                  placeholder={"Quién pidió cada ronda, una por línea:\n1 Jaime\n2 Daniela"}
                   className="w-full rounded-xl px-3.5 py-2.5 bg-surface border border-zinc-300 text-sm text-zinc-900 outline-none focus:border-[var(--brand)] focus:ring-4 focus:ring-[var(--brand-soft)] placeholder:text-zinc-400 resize-y" />
                 <div className="flex gap-2 justify-end">
                   <button type="button" onClick={() => setComentarioDraft(null)} disabled={guardandoComentario}
