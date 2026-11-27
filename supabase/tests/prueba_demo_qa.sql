@@ -65,12 +65,12 @@ begin
 
       -- Ronda 1 y, a veces, ronda 2
       for j in 1..(case when random() < 0.35 then 2 else 1 end) loop
-        lineas := 1 + floor(random() * (case when j = 1 then 4 else 2 end))::int;
+        lineas := 1 + floor(random() * (case when j = 1 then 3 else 2 end))::int;
         for prod in select id, price from public.products
                     where restaurant_id = demo and active and coalesce(available, true) and price > 0
                     order by random() limit lineas loop
           insert into public.order_items (order_id, product_id, quantity, unit_price, status, kitchen_only, created_at)
-          values (oid, prod.id, 1 + floor(power(random(), 2) * 3)::int, prod.price, 'done', false,
+          values (oid, prod.id, 1 + floor(power(random(), 3) * 2)::int, prod.price, 'done', false,
                   t + (j - 1) * interval '25 minutes');
         end loop;
       end loop;
