@@ -18,6 +18,7 @@ import RestaurantSelector from './pages/RestaurantSelector'
 import NavBar from './components/NavBar'
 import StatusDrawer from './components/StatusDrawer'
 import DialogoHost from './components/Dialogo'
+import Asistente from './components/Asistente'
 import IntroEana from './components/IntroEana'
 import 'leaflet/dist/leaflet.css'
 import { useSyncQueue } from './hooks/useSyncQueue'
@@ -267,6 +268,7 @@ export default function App() {
       </div>
 
       {!isPublicRoute && user && <NavBar />}
+      {!isPublicRoute && user && <Asistente />}
 
       {/* ── Mesero con la caja cerrada: no hay nada que hacer hasta que la abran ── */}
       {soloMesero && !isPublicRoute && cajaAbierta === false && (
