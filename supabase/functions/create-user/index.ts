@@ -60,12 +60,12 @@ serve(async (req) => {
     }
 
     const correo = String(email || '').trim().toLowerCase()
-    // username es único en toda la tabla: la membresía extra de una cuenta va sin él
-    const fila = (authId: string, conUsuario = true) => ({
+    // El usuario puede repetirse solo entre las membresías de la misma persona (trigger en la base)
+    const fila = (authId: string, usuario: string | null) => ({
       auth_user_id: authId,
       restaurant_id: targetRestaurantId,
       name,
-      username: conUsuario ? (username || null) : null,
+      username: usuario,
       email: correo,
       roles: safeRoles,
       active: true,
@@ -74,7 +74,7 @@ serve(async (req) => {
     // ¿Ya tiene cuenta (trabaja en otro restaurante)? Se le agrega este restaurante con
     // la misma cuenta y la misma clave: no se crea otra ni se le cambia la clave.
     const { data: existente } = await supabaseAdmin
-      .from('users').select('auth_user_id, restaurant_id')
+      .from('users').select('auth_user_id, restaurant_id, username')
       .ilike('email', correo.replace(/[\\%_]/g, '\\$&'))
       .not('auth_user_id', 'is', null)
     const cuentaExistente = existente?.[0]?.auth_user_id
@@ -82,7 +82,9 @@ serve(async (req) => {
       if (existente!.some((e: { auth_user_id?: string | null; restaurant_id?: string | null }) => e.auth_user_id === cuentaExistente && e.restaurant_id === targetRestaurantId)) {
         return json({ error: 'Esta persona ya está en este restaurante' }, 400)
       }
-      const { error: dbError } = await supabaseAdmin.from('users').insert(fila(cuentaExistente, false))
+      // Mismo usuario que ya tiene (o el que escribieron, si es suyo o está libre)
+      const suyo = existente!.find((e: { username?: string | null }) => e.username)?.username ?? null
+      const { error: dbError } = await supabaseAdmin.from('users').insert(fila(cuentaExistente, username || suyo))
       if (dbError) return json({ error: dbError.message }, 400)
       return json({ success: true, enlazada: true })
     }
@@ -101,7 +103,7 @@ serve(async (req) => {
       return json({ error: authError.message }, 400)
     }
 
-    const { error: dbError } = await supabaseAdmin.from('users').insert(fila(authData.user.id))
+    const { error: dbError } = await supabaseAdmin.from('users').insert(fila(authData.user.id, username || null))
 
     if (dbError) {
       console.error(dbError)

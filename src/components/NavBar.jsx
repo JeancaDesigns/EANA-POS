@@ -1,9 +1,12 @@
 import { useNavigate, useLocation } from 'react-router-dom'
 import { useAuthStore, signOutAndClear } from '../store/authStore'
 import {
-  UtensilsCrossed, Wallet, ChefHat, Bike, Settings, LogOut, Clock, ShoppingCart,
+  UtensilsCrossed, Wallet, ChefHat, Bike, Settings, LogOut, Clock, ShoppingCart, ArrowLeftRight,
 } from 'lucide-react'
 import { confirmar } from '../utils/dialogo'
+import { useState } from 'react'
+import CambiarRestaurante from './CambiarRestaurante'
+import { useMisRestaurantes } from '../hooks/useMisRestaurantes'
 
 const NAV_ITEMS = {
   mesero: { path: 'mesero', label: 'Mesas', icon: UtensilsCrossed },
@@ -29,6 +32,9 @@ export default function NavBar() {
   const { user, slug, modules, logoUrl } = useAuthStore()
   const navigate = useNavigate()
   const location = useLocation()
+  const misRestaurantes = useMisRestaurantes()
+  const [elegir, setElegir] = useState(false)
+  const variosRestaurantes = misRestaurantes.length > 1
 
   // Ocultar en rutas públicas
   if (!user || !slug) return null
@@ -61,14 +67,28 @@ export default function NavBar() {
     >
       {/* Marca del restaurante (solo escritorio / tablet horizontal) */}
       <div className="hidden lg:flex pt-5 pb-4">
-        {logoUrl ? (
-          <img src={logoUrl} alt="" onError={e => { e.currentTarget.style.visibility = 'hidden' }} className="w-11 h-11 rounded-xl object-contain bg-zinc-50 border border-zinc-200" />
-        ) : (
-          <div className="w-11 h-11 rounded-xl bg-[var(--brand)] text-white flex items-center justify-center text-sm font-extrabold">
-            {initials}
-          </div>
-        )}
+        {(() => {
+          const marca = logoUrl ? (
+            <img src={logoUrl} alt="" onError={e => { e.currentTarget.style.visibility = 'hidden' }} className="w-11 h-11 rounded-xl object-contain bg-zinc-50 border border-zinc-200" />
+          ) : (
+            <div className="w-11 h-11 rounded-xl bg-[var(--brand)] text-white flex items-center justify-center text-sm font-extrabold">
+              {initials}
+            </div>
+          )
+          if (!variosRestaurantes) return marca
+          // Con varios restaurantes, el logo abre el selector (la flechita lo indica)
+          return (
+            <button onClick={() => setElegir(true)} aria-label="Cambiar de restaurante" title="Cambiar de restaurante"
+              className="relative rounded-xl hover:ring-2 hover:ring-[var(--brand-border)] transition-shadow">
+              {marca}
+              <span className="absolute -bottom-1 -right-1 w-5 h-5 rounded-full bg-surface border border-zinc-200 shadow-sm flex items-center justify-center text-zinc-600">
+                <ArrowLeftRight size={11} strokeWidth={2.5} />
+              </span>
+            </button>
+          )
+        })()}
       </div>
+      {elegir && <CambiarRestaurante onClose={() => setElegir(false)} />}
 
       <div className="flex lg:flex-col items-stretch justify-around lg:justify-start w-full px-2 lg:px-3 lg:gap-1">
         {orderedTabs.map(tab => {

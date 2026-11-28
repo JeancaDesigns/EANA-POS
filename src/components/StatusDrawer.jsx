@@ -270,8 +270,9 @@ export default function StatusDrawer() {
           )}
 
           {/* Otros restaurantes de esta cuenta */}
+          {/* En PC y T2 se cambia tocando el logo de la barra; aquí solo en el celular */}
           {otros.length > 0 && (
-            <div className="flex flex-col gap-1">
+            <div className="flex flex-col gap-1 lg:hidden">
               <p className="text-xs font-bold text-zinc-500 uppercase tracking-wider mb-1">Cambiar de restaurante</p>
               {otros.map(r => (
                 <button key={r.slug} onClick={() => irARestaurante(r)} disabled={!!cambiando || !isOnline} className={`${menuItem} disabled:opacity-50`}>
