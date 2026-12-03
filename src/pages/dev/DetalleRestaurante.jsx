@@ -137,7 +137,7 @@ function Datos({ restaurante, onGuardado }) {
     // Taller: servicio técnico (reparaciones); sin mesas, cocina ni domicilios (ver src/utils/taller.js)
     const base = (restaurante.modules || []).filter(m => !['cocina', 'asistencia', 'taller'].includes(m))
     const asistencia = datos.usa_asistencia ? ['asistencia'] : []
-    if (datos.usa_taller) cambios.modules = ['taller', 'caja', 'admin', ...asistencia]
+    if (datos.usa_taller) cambios.modules = ['taller', 'admin', ...asistencia]
     else {
       const restaurante = base.includes('mesero') ? base : [...new Set(['mesero', 'caja', 'domiciliario', 'admin', ...base])]
       cambios.modules = [...restaurante, ...(datos.usa_cocina ? ['cocina'] : []), ...asistencia]

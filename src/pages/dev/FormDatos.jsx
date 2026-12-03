@@ -38,7 +38,7 @@ export default function FormDatos({ datos, onDatos, logoActual, archivo, onArchi
       {'usa_taller' in datos && (
         <label className="flex items-start gap-2.5 text-sm text-zinc-800">
           <input type="checkbox" checked={datos.usa_taller} onChange={e => onDatos({ ...datos, usa_taller: e.target.checked })} className="size-4 mt-0.5 accent-[var(--brand)]" />
-          <span>Servicio técnico (taller de reparaciones)<span className="block text-xs text-zinc-500">Recibe equipos para arreglar con los datos del cliente, marca, modelo e IMEI. Quita mesas, cocina y domicilios; deja Taller, Caja y Admin.</span></span>
+          <span>Servicio técnico (taller de reparaciones)<span className="block text-xs text-zinc-500">Recibe equipos para arreglar con los datos del cliente, marca, modelo e IMEI. Quita mesas, cocina, domicilios y la caja con cierre diario; deja Taller, Vender, Inventario, Resumen y Admin.</span></span>
         </label>
       )}
 

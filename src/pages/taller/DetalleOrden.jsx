@@ -20,7 +20,8 @@ export default function DetalleOrden() {
   const [d, setD] = useState(null)
   const [diag, setDiag] = useState('')
   const [verClave, setVerClave] = useState(false)
-  const [item, setItem] = useState({ tipo: 'repuesto', descripcion: '', costo: '', precio: '' })
+  const [item, setItem] = useState({ tipo: 'repuesto', descripcion: '', costo: '', precio: '', producto_id: null })
+  const [inventario, setInventario] = useState([])
   const [pago, setPago] = useState({ monto: '', metodo: 'efectivo' })
   const [ocupado, setOcupado] = useState(false)
 
@@ -31,8 +32,10 @@ export default function DetalleOrden() {
       supabase.from('taller_items').select('*').eq('orden_id', id).order('created_at'),
       supabase.from('taller_pagos').select('*').eq('orden_id', id).order('created_at'),
       supabase.from('taller_eventos').select('*').eq('orden_id', id).order('created_at', { ascending: false }),
-    ]).then(([o, i, p, e]) => {
+      supabase.from('taller_productos').select('id, nombre, categoria, costo, precio, stock').eq('activo', true).eq('con_imei', false).neq('categoria', 'Celulares').order('nombre'),
+    ]).then(([o, i, p, e, inv]) => {
       if (!vivo) return
+      setInventario(inv.data || [])
       setD({ orden: o.data, items: i.data || [], pagos: p.data || [], eventos: e.data || [] })
       setDiag(o.data?.diagnostico || '')
     })
@@ -74,10 +77,10 @@ export default function DetalleOrden() {
     hacer(async () => {
       const { error } = await supabase.from('taller_items').insert({
         orden_id: orden.id, restaurant_id: orden.restaurant_id, tipo: item.tipo, descripcion: item.descripcion.trim(),
-        costo: soloNumero(item.costo), precio: soloNumero(item.precio),
+        costo: soloNumero(item.costo), precio: soloNumero(item.precio), producto_id: item.producto_id,
       })
       if (error) throw error
-      setItem({ tipo: item.tipo, descripcion: '', costo: '', precio: '' })
+      setItem({ tipo: item.tipo, descripcion: '', costo: '', precio: '', producto_id: null })
     })
   }
 
@@ -203,7 +206,7 @@ export default function DetalleOrden() {
                   {items.map(it => (
                     <div key={it.id} className="flex items-center gap-3 py-2">
                       <span className={`text-[11px] font-bold px-2 py-0.5 rounded-md ${it.tipo === 'repuesto' ? 'bg-blue-50 text-blue-700' : 'bg-zinc-100 text-zinc-600'}`}>{it.tipo === 'repuesto' ? 'Repuesto' : 'Servicio'}</span>
-                      <span className="flex-1 min-w-0">{it.descripcion}</span>
+                      <span className="flex-1 min-w-0">{it.descripcion}{it.producto_id && <span className="ml-1.5 text-[11px] text-zinc-500">(del inventario)</span>}</span>
                       {Number(it.costo) > 0 && <span className="text-xs text-zinc-500">costo {pesos(it.costo)}</span>}
                       <strong>{pesos(Number(it.precio) * Number(it.cantidad))}</strong>
                       {abierta && <button onClick={() => quitarItem(it)} aria-label={`Quitar ${it.descripcion}`} className="text-zinc-400 hover:text-red-600"><Trash2 size={16} /></button>}
@@ -213,8 +216,19 @@ export default function DetalleOrden() {
               )}
               {abierta && (
                 <form onSubmit={agregarItem} className="flex flex-wrap gap-2 items-center">
-                  <select value={item.tipo} onChange={e => setItem({ ...item, tipo: e.target.value })} className={campo} aria-label="Tipo"><option value="repuesto">Repuesto</option><option value="servicio">Servicio</option></select>
-                  <input value={item.descripcion} onChange={e => setItem({ ...item, descripcion: e.target.value })} placeholder={item.tipo === 'repuesto' ? 'Pantalla A15 con marco' : 'Mano de obra'} aria-label="Descripción" className={`${campo} flex-1 min-w-[160px]`} />
+                  {inventario.length > 0 && (
+                    <select value={item.producto_id || ''} aria-label="Elegir del inventario" className={`${campo} w-full`}
+                      onChange={e => {
+                        const p = inventario.find(x => x.id === e.target.value)
+                        setItem(p ? { tipo: p.categoria === 'Servicios' ? 'servicio' : 'repuesto', descripcion: p.nombre, costo: String(Math.round(p.costo)), precio: String(Math.round(p.precio)), producto_id: p.id }
+                          : { ...item, producto_id: null })
+                      }}>
+                      <option value="">Escribirlo a mano, o elegir del inventario…</option>
+                      {inventario.map(p => <option key={p.id} value={p.id} disabled={p.categoria !== 'Servicios' && Number(p.stock) <= 0}>{p.nombre} · {pesos(p.precio)}{p.categoria !== 'Servicios' ? ` · quedan ${Number(p.stock)}` : ''}</option>)}
+                    </select>
+                  )}
+                  <select value={item.tipo} onChange={e => setItem({ ...item, tipo: e.target.value, producto_id: null })} className={campo} aria-label="Tipo"><option value="repuesto">Repuesto</option><option value="servicio">Servicio</option></select>
+                  <input value={item.descripcion} onChange={e => setItem({ ...item, descripcion: e.target.value, producto_id: null })} placeholder={item.tipo === 'repuesto' ? 'Pantalla A15 con marco' : 'Mano de obra'} aria-label="Descripción" className={`${campo} flex-1 min-w-[160px]`} />
                   {item.tipo === 'repuesto' && <input inputMode="numeric" value={item.costo} onChange={e => setItem({ ...item, costo: e.target.value })} placeholder="Costo" aria-label="Lo que te costó" className={`${campo} w-28`} />}
                   <input inputMode="numeric" value={item.precio} onChange={e => setItem({ ...item, precio: e.target.value })} placeholder="Cobro" aria-label="Lo que cobras" className={`${campo} w-28`} />
                   <button type="submit" disabled={ocupado} className="h-10 px-3 rounded-xl bg-[var(--brand)] text-white text-sm font-semibold">Agregar</button>

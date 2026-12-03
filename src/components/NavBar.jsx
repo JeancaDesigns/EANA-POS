@@ -1,7 +1,7 @@
 import { useNavigate, useLocation } from 'react-router-dom'
 import { useAuthStore, signOutAndClear } from '../store/authStore'
 import {
-  UtensilsCrossed, Wallet, ChefHat, Bike, Settings, LogOut, Clock, ShoppingCart, ArrowLeftRight, Wrench,
+  UtensilsCrossed, Wallet, ChefHat, Bike, Settings, LogOut, Clock, ShoppingCart, ArrowLeftRight, Wrench, ShoppingBag, Package, BarChart3,
 } from 'lucide-react'
 import { confirmar } from '../utils/dialogo'
 import { useState } from 'react'
@@ -10,6 +10,9 @@ import { useMisRestaurantes } from '../hooks/useMisRestaurantes'
 
 const NAV_ITEMS = {
   taller: { path: 'taller', label: 'Taller', icon: Wrench, modulo: 'taller' },
+  vender: { path: 'vender', label: 'Vender', icon: ShoppingBag, modulo: 'taller' },
+  inventario: { path: 'inventario', label: 'Inventario', icon: Package, modulo: 'taller' },
+  resumen: { path: 'resumen', label: 'Resumen', icon: BarChart3, modulo: 'taller' },
   mesero: { path: 'mesero', label: 'Mesas', icon: UtensilsCrossed },
   caja: { path: 'caja', label: 'Caja', icon: Wallet },
   cocina: { path: 'cocina', label: 'Cocina', icon: ChefHat },
@@ -20,13 +23,13 @@ const NAV_ITEMS = {
 }
 
 const ROLE_TABS = {
-  admin: ['taller', 'mesero', 'caja', 'cocina', 'domiciliario', 'turno', 'compras', 'admin'],
-  cajero: ['taller', 'mesero', 'caja', 'cocina', 'turno'],
+  admin: ['taller', 'vender', 'inventario', 'resumen', 'mesero', 'caja', 'cocina', 'domiciliario', 'turno', 'compras', 'admin'],
+  cajero: ['taller', 'vender', 'mesero', 'caja', 'cocina', 'turno'],
   mesero: ['mesero', 'cocina', 'turno'],
   cocina: ['cocina', 'turno'],
   domiciliario: ['domiciliario', 'turno'],
   // El dev ve lo mismo que un admin en cualquier restaurante (sin marcar turno: no es del personal)
-  dev: ['taller', 'mesero', 'caja', 'cocina', 'domiciliario', 'compras', 'admin'],
+  dev: ['taller', 'vender', 'inventario', 'resumen', 'mesero', 'caja', 'cocina', 'domiciliario', 'compras', 'admin'],
 }
 
 export default function NavBar() {
@@ -79,7 +82,7 @@ export default function NavBar() {
           if (!variosRestaurantes) return marca
           // Con varios restaurantes, el logo abre el selector (la flechita lo indica)
           return (
-            <button onClick={() => setElegir(true)} aria-label="Cambiar de restaurante" title="Cambiar de restaurante"
+            <button onClick={() => setElegir(true)} aria-label="Cambiar de negocio" title="Cambiar de negocio"
               className="relative rounded-xl hover:ring-2 hover:ring-[var(--brand-border)] transition-shadow">
               {marca}
               <span className="absolute -bottom-1 -right-1 w-5 h-5 rounded-full bg-surface border border-zinc-200 shadow-sm flex items-center justify-center text-zinc-600">

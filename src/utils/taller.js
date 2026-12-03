@@ -1,6 +1,7 @@
 // Taller (servicio técnico): estados, totales y mensajes de WhatsApp. Tablas en la migración
 // 20261203000100_taller.sql. El cliente ve su orden en /:slug/estado/:codigo (taller_estado).
 import { supabase } from '../supabaseClient'
+import { useAuthStore } from '../store/authStore'
 
 export const ESTADOS = [
   { id: 'recibido', nombre: 'Recibido', color: '#71717a' },
@@ -17,6 +18,8 @@ export const ABIERTOS = ['recibido', 'diagnostico', 'espera', 'reparacion', 'lis
 export const TIPOS_EQUIPO = ['Celular', 'Tablet', 'Portátil / PC', 'Consola', 'Reloj', 'Otro']
 export const ESTADO_FISICO = ['Pantalla rota', 'Rayones', 'Tapa rota', 'Golpe en el marco', 'Mojado', 'No enciende']
 export const ACCESORIOS = ['Cargador', 'Cable', 'Forro', 'SIM', 'Memoria', 'Caja']
+// Inventario y venta de mostrador (taller_productos.categoria). Servicios = sin stock.
+export const CATEGORIAS = ['Celulares', 'Accesorios', 'Repuestos', 'Servicios']
 
 export const numeroOrden = n => `OS-${String(n || 0).padStart(4, '0')}`
 export const equipoDe = o => [o.marca, o.modelo].filter(Boolean).join(' ') || o.tipo_equipo || 'Equipo'
@@ -63,14 +66,15 @@ export function mensaje({ orden, cliente, local, slug, items, pagos }) {
   return `${hola}, tu ${eq} está: ${ESTADO[orden.estado]?.nombre || orden.estado}.\n${enlace}`
 }
 
-// Abono o pago: queda en la orden; si es en efectivo entra a la caja abierta (como el abono de un fiado)
+// Abono o pago: queda en la orden. Si el negocio usa Caja (módulo 'caja') y es en efectivo, entra a la
+// caja abierta (como el abono de un fiado). Sin Caja (p. ej. OMEGA) los pagos se ven en Resumen.
 export async function registrarPago({ orden, monto, metodo, user }) {
   const { error } = await supabase.from('taller_pagos').insert({
     orden_id: orden.id, restaurant_id: orden.restaurant_id, monto, metodo, created_by: user?.id ?? null,
   })
   if (error) throw error
   let sinCaja = false
-  if (metodo === 'efectivo') {
+  if (metodo === 'efectivo' && useAuthStore.getState().modules?.includes('caja')) {
     const { data: caja } = await supabase.from('cash_registers').select('id')
       .eq('restaurant_id', orden.restaurant_id).eq('status', 'open')
       .order('created_at', { ascending: false }).limit(1).maybeSingle()

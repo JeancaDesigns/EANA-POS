@@ -18,6 +18,9 @@ import TallerHome from './pages/taller/TallerHome'
 import NuevaOrden from './pages/taller/NuevaOrden'
 import DetalleOrden from './pages/taller/DetalleOrden'
 import EstadoPublico from './pages/taller/EstadoPublico'
+import Vender from './pages/taller/Vender'
+import InventarioTaller from './pages/taller/Inventario'
+import ResumenTaller from './pages/taller/Resumen'
 import RestaurantSelector from './pages/RestaurantSelector'
 import NavBar from './components/NavBar'
 import StatusDrawer from './components/StatusDrawer'
@@ -53,10 +56,10 @@ function SlugGuard({ children }) {
   if (valid === false) return (
     <div className="min-h-screen bg-canvas flex flex-col items-center justify-center gap-4 px-4">
       <h1 className="text-zinc-900 font-bold text-xl tracking-tight">
-        Restaurante no encontrado
+        Negocio no encontrado
       </h1>
       <p className="text-zinc-400 text-sm text-center">
-        El enlace que usaste no corresponde a ningún restaurante registrado.
+        El enlace que usaste no corresponde a ningún negocio registrado.
       </p>
       <button
         onClick={() => window.location.href = '/'}
@@ -276,6 +279,27 @@ export default function App() {
             <SlugGuard>
               <ProtectedRoute roles={['admin', 'cajero']}>
                 <DetalleOrden />
+              </ProtectedRoute>
+            </SlugGuard>
+          } />
+          <Route path="/:slug/vender" element={
+            <SlugGuard>
+              <ProtectedRoute roles={['admin', 'cajero']}>
+                <Vender />
+              </ProtectedRoute>
+            </SlugGuard>
+          } />
+          <Route path="/:slug/inventario" element={
+            <SlugGuard>
+              <ProtectedRoute roles={['admin', 'cajero']}>
+                <InventarioTaller />
+              </ProtectedRoute>
+            </SlugGuard>
+          } />
+          <Route path="/:slug/resumen" element={
+            <SlugGuard>
+              <ProtectedRoute roles={['admin', 'cajero']}>
+                <ResumenTaller />
               </ProtectedRoute>
             </SlugGuard>
           } />

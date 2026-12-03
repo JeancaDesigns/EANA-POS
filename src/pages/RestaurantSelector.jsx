@@ -22,7 +22,7 @@ export default function RestaurantSelector() {
       <main className="flex-1 flex flex-col items-center justify-center px-4 py-12">
         <div className="text-center mb-10">
           <h1 className="flex justify-center"><LogoEanaPos className="text-zinc-900 text-3xl" /></h1>
-          <p className="text-zinc-500 text-sm mt-5">Selecciona tu restaurante para continuar</p>
+          <p className="text-zinc-500 text-sm mt-5">Selecciona tu negocio para continuar</p>
         </div>
 
         {loading ? (
