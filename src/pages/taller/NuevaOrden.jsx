@@ -1,9 +1,10 @@
 import { useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
-import { ChevronLeft } from 'lucide-react'
+import { ChevronLeft, ScanLine } from 'lucide-react'
 import { supabase } from '../../supabaseClient'
 import { useAuthStore } from '../../store/authStore'
 import { avisar } from '../../utils/dialogo'
+import LectorCamara from '../../components/LectorCamara'
 import { TIPOS_EQUIPO, ESTADO_FISICO, ACCESORIOS, registrarPago, evento, pesos } from '../../utils/taller'
 
 // Recibir un equipo: cliente (se busca por teléfono), equipo, cómo llega, presupuesto y abono.
@@ -43,6 +44,7 @@ export default function NuevaOrden() {
   })
   const [conocido, setConocido] = useState(null)
   const [guardando, setGuardando] = useState(false)
+  const [camara, setCamara] = useState(false)
   const set = k => e => setF(p => ({ ...p, [k]: e?.target ? e.target.value : e }))
 
   async function buscarCliente() {
@@ -114,7 +116,8 @@ export default function NuevaOrden() {
               <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
                 <Campo etiqueta="Marca"><input value={f.marca} onChange={set('marca')} className={campo} placeholder="Samsung" /></Campo>
                 <Campo etiqueta="Modelo"><input value={f.modelo} onChange={set('modelo')} className={campo} placeholder="Galaxy A15" /></Campo>
-                <Campo etiqueta="IMEI / serie"><input value={f.imei} onChange={set('imei')} className={`${campo} font-mono`} inputMode="numeric" /></Campo>
+                <Campo etiqueta="IMEI / serie"><span className="flex gap-1.5"><input value={f.imei} onChange={set('imei')} className={`${campo} font-mono`} inputMode="numeric" />
+                  <button type="button" onClick={() => setCamara(true)} aria-label="Leer el IMEI con la cámara" title="Leer con la cámara" className="h-11 px-2.5 shrink-0 rounded-xl border border-zinc-200 bg-surface text-zinc-600"><ScanLine size={18} /></button></span></Campo>
                 <Campo etiqueta="Color"><input value={f.color} onChange={set('color')} className={campo} /></Campo>
               </div>
               <Campo etiqueta="Clave o patrón (para probarlo; se borra al entregar)" className="max-w-xs"><input value={f.clave} onChange={set('clave')} className={campo} autoComplete="off" /></Campo>
@@ -151,6 +154,7 @@ export default function NuevaOrden() {
           </aside>
         </div>
       </form>
+      {camara && <LectorCamara titulo="IMEI del equipo" onCodigo={codigo => setF(p => ({ ...p, imei: codigo }))} onCerrar={() => setCamara(false)} />}
     </div>
   )
 }
