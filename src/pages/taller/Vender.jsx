@@ -1,10 +1,11 @@
 import { useEffect, useMemo, useState } from 'react'
-import { Minus, Plus, Search, Trash2, X, MessageCircle } from 'lucide-react'
+import { Minus, Plus, Search, Trash2, X, MessageCircle, ScanLine } from 'lucide-react'
 import { supabase } from '../../supabaseClient'
 import { useAuthStore } from '../../store/authStore'
 import { useRecarga } from '../../hooks/useRecarga'
 import { avisar } from '../../utils/dialogo'
 import { CATEGORIAS, pesos, whatsapp } from '../../utils/taller'
+import LectorCamara from '../../components/LectorCamara'
 
 // Venta de mostrador del taller: se escanea o busca el producto; los celulares piden el IMEI de
 // la unidad que se lleva. Se cobra de una con taller_vender (descuenta stock y marca el IMEI vendido).
@@ -26,6 +27,8 @@ export default function Vender() {
   const [efectivoMixto, setEfectivoMixto] = useState('')
   const [cobrando, setCobrando] = useState(false)
   const [hecha, setHecha] = useState(null)
+  const [camara, setCamara] = useState(false)
+  const [msgCamara, setMsgCamara] = useState('')
 
   useEffect(() => {
     if (!rid) return
@@ -58,10 +61,36 @@ export default function Vender() {
     })
   }
 
-  function escanear(e) {
-    if (e.key !== 'Enter') return
-    const exacto = productos.find(p => p.codigo && p.codigo === busca.trim())
-    if (exacto) { agregar(exacto); setBusca('') } else if (visibles.length === 1) { agregar(visibles[0]); setBusca('') }
+  // Un código leído (lector o cámara): el código de barras de un producto, o el IMEI de un celular
+  // que está en el inventario (entonces entra esa misma unidad, sin preguntar cuál).
+  async function porCodigo(codigo) {
+    const p = productos.find(x => x.codigo && x.codigo === codigo)
+    if (p) {
+      if (p.con_imei) setCamara(false) // se abre la ventanita para escoger el IMEI
+      agregar(p)
+      return `＋ ${p.nombre}`
+    }
+    const { data: u } = await supabase.from('taller_unidades').select('id, imei, producto_id')
+      .eq('restaurant_id', rid).eq('imei', codigo).eq('estado', 'disponible').maybeSingle()
+    const prod = u && productos.find(x => x.id === u.producto_id)
+    if (prod) {
+      setCarrito(c => c.some(l => l.unidad?.id === u.id) ? c : [...c, { key: u.id, producto: prod, unidad: u, cantidad: 1, precio: Number(prod.precio) }])
+      return `＋ ${prod.nombre} (IMEI ${u.imei})`
+    }
+    return null
+  }
+
+  async function escanear(e) {
+    if (e.key !== 'Enter' || !busca.trim()) return
+    const codigo = busca.trim()
+    if (await porCodigo(codigo)) { setBusca(''); return }
+    if (visibles.length === 1) { agregar(visibles[0]); setBusca('') }
+    else if (/^\d{6,}$/.test(codigo)) avisar(`No hay ningún producto ni IMEI con el código ${codigo}. Créalo en Inventario.`)
+  }
+
+  function leidoConCamara(codigo) {
+    setMsgCamara('')
+    porCodigo(codigo).then(r => setMsgCamara(r || `No hay ningún producto con el código ${codigo}`))
   }
 
   const cambiarCant = (key, d) => setCarrito(c => c.map(l => l.key === key ? { ...l, cantidad: Math.max(1, l.cantidad + d) } : l))
@@ -97,6 +126,8 @@ export default function Vender() {
               <Search size={18} aria-hidden="true" />
               <input autoFocus value={busca} onChange={e => setBusca(e.target.value)} onKeyDown={escanear} placeholder="Escanea el código o busca el producto" aria-label="Buscar producto"
                 className="flex-1 min-w-0 bg-transparent outline-none text-sm text-zinc-900" />
+              <button onClick={() => { setMsgCamara(''); setCamara(true) }} aria-label="Escanear con la cámara" title="Escanear con la cámara"
+                className="size-9 -mr-1.5 rounded-lg bg-[var(--brand)] text-white flex items-center justify-center"><ScanLine size={18} /></button>
             </label>
           </header>
           <div className="flex gap-2 overflow-x-auto pb-1">
@@ -182,6 +213,8 @@ export default function Vender() {
           </div>
         </div>
       )}
+
+      {camara && <LectorCamara continuo titulo="Vender: escanea los productos" mensaje={msgCamara} onCodigo={leidoConCamara} onCerrar={() => setCamara(false)} />}
 
       {hecha && (
         <div className="fixed inset-0 z-[120] bg-black/40 flex items-center justify-center p-4" onClick={() => setHecha(null)}>

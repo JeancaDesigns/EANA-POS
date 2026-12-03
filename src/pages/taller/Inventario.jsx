@@ -1,10 +1,12 @@
 import { useEffect, useMemo, useState } from 'react'
-import { Plus, Search, ChevronDown, ChevronUp } from 'lucide-react'
+import { Plus, Search, ChevronDown, ChevronUp, ScanLine } from 'lucide-react'
 import { supabase } from '../../supabaseClient'
 import { useAuthStore } from '../../store/authStore'
 import { useRecarga } from '../../hooks/useRecarga'
 import { avisar } from '../../utils/dialogo'
 import { CATEGORIAS, pesos } from '../../utils/taller'
+import LectorCamara from '../../components/LectorCamara'
+import RecibirMercancia from './RecibirMercancia'
 
 // Inventario del taller: celulares (unidad por unidad con su IMEI), accesorios, repuestos y servicios.
 const normal = s => String(s ?? '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase()
@@ -23,6 +25,8 @@ export default function Inventario() {
   const [nuevo, setNuevo] = useState(null)
   const [abierto, setAbierto] = useState(null) // id del producto con el panel de entrada abierto
   const [entrada, setEntrada] = useState({ cantidad: '', costo: '', imei: '', precio: '' })
+  const [recibiendo, setRecibiendo] = useState(false)
+  const [camara, setCamara] = useState(null) // 'buscar' | producto (IMEI de una unidad)
 
   useEffect(() => {
     if (!rid) return
@@ -97,6 +101,7 @@ export default function Inventario() {
             <h1 className="text-2xl font-extrabold tracking-tight text-zinc-900">Inventario</h1>
             <p className="text-sm text-zinc-500">{productos ? `Valor a costo: ${pesos(valor)}${porPedir.length ? ` · ${porPedir.length} por pedir` : ''}` : 'Cargando…'}</p>
           </div>
+          <button onClick={() => setRecibiendo(true)} disabled={!productos} className="h-11 px-4 rounded-xl border border-zinc-300 bg-surface text-zinc-800 font-bold text-sm flex items-center gap-2"><ScanLine size={18} aria-hidden="true" /> Recibir mercancía</button>
           <button onClick={() => setNuevo(nuevo ? null : { ...VACIO })} className="h-11 px-4 rounded-xl bg-[var(--brand)] hover:bg-[var(--brand-hover)] text-white font-bold text-sm flex items-center gap-2"><Plus size={18} aria-hidden="true" /> Producto</button>
         </header>
 
@@ -139,6 +144,7 @@ export default function Inventario() {
           ))}
           <label className="ml-auto flex items-center gap-2 h-10 px-3 rounded-xl border border-zinc-200 bg-surface text-zinc-500 w-full sm:w-72">
             <Search size={16} aria-hidden="true" /><input value={busca} onChange={e => setBusca(e.target.value)} placeholder="Buscar o escanear" aria-label="Buscar producto" className="flex-1 min-w-0 bg-transparent outline-none text-sm text-zinc-900" />
+            <button onClick={() => setCamara('buscar')} aria-label="Buscar con la cámara" className="text-zinc-500 hover:text-zinc-900"><ScanLine size={18} /></button>
           </label>
         </div>
 
@@ -171,6 +177,7 @@ export default function Inventario() {
                       {p.con_imei
                         ? <input autoFocus value={entrada.imei} onChange={e => setEntrada({ ...entrada, imei: e.target.value })} onKeyDown={e => { if (e.key === 'Enter') { e.preventDefault(); guardarEntrada(p) } }} placeholder="Escanea o escribe el IMEI" aria-label="IMEI" className={`${campo} flex-1 min-w-[180px] font-mono`} />
                         : <input autoFocus inputMode="numeric" value={entrada.cantidad} onChange={e => setEntrada({ ...entrada, cantidad: e.target.value })} placeholder="¿Cuántas llegaron?" aria-label="Cantidad que llegó" className={`${campo} w-40`} />}
+                      {p.con_imei && <button onClick={() => setCamara(p)} aria-label="Leer el IMEI con la cámara" className="h-10 px-3 rounded-xl border border-zinc-300 bg-surface text-zinc-700"><ScanLine size={18} /></button>}
                       <input inputMode="numeric" value={entrada.costo} onChange={e => setEntrada({ ...entrada, costo: e.target.value })} placeholder={`Costo (${pesos(p.costo)})`} aria-label="Costo" className={`${campo} w-36`} />
                       <button onClick={() => guardarEntrada(p)} className="h-10 px-4 rounded-xl bg-[var(--brand)] text-white text-sm font-bold">{p.con_imei ? 'Agregar unidad' : 'Sumar'}</button>
                     </div>}
@@ -185,6 +192,11 @@ export default function Inventario() {
           })}
         </section>
       </div>
+
+      {camara && <LectorCamara titulo={camara === 'buscar' ? 'Buscar producto' : `IMEI · ${camara.nombre}`}
+        onCodigo={codigo => { if (camara === 'buscar') setBusca(codigo); else setEntrada(e => ({ ...e, imei: codigo })) }}
+        onCerrar={() => setCamara(null)} />}
+      {recibiendo && <RecibirMercancia rid={rid} productos={productos || []} onCerrar={() => { setRecibiendo(false); recargar() }} onListo={() => { setRecibiendo(false); recargar() }} />}
     </div>
   )
 }
