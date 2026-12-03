@@ -14,6 +14,10 @@ import PedidoPublico from './pages/pedir/PedidoPublico'
 import DomiciliarioHome from './pages/domiciliario/DomiciliarioHome'
 import MiTurno from './pages/turno/MiTurno'
 import ComprasHome from './pages/compras/ComprasHome'
+import TallerHome from './pages/taller/TallerHome'
+import NuevaOrden from './pages/taller/NuevaOrden'
+import DetalleOrden from './pages/taller/DetalleOrden'
+import EstadoPublico from './pages/taller/EstadoPublico'
 import RestaurantSelector from './pages/RestaurantSelector'
 import NavBar from './components/NavBar'
 import StatusDrawer from './components/StatusDrawer'
@@ -73,11 +77,13 @@ function SlugGuard({ children }) {
 
 // ── RoleRedirect ─────────────────────────────────────────────────────────────
 function RoleRedirect() {
-  const { user, loading } = useAuthStore()
+  const { user, loading, modules } = useAuthStore()
   const { slug } = useParams()
 
   if (loading) return <div className="min-h-screen bg-canvas" />
   if (!user) return <Navigate to={`/${slug}/login`} />
+  // Servicio técnico: el admin empieza en el taller
+  if (modules?.includes('taller') && user.roles.some(r => ['admin', 'dev', 'cajero'].includes(r))) return <Navigate to={`/${slug}/taller`} />
   if (user.roles.includes('cocina')) return <Navigate to={`/${slug}/cocina`} />
   if (user.roles.includes('cajero')) return <Navigate to={`/${slug}/caja`} />
   if (user.roles.includes('mesero')) return <Navigate to={`/${slug}/mesero`} />
@@ -148,6 +154,7 @@ export default function App() {
     location.pathname === '/' ||
     location.pathname.endsWith('/login') ||
     location.pathname.includes('/pedir') ||
+    location.pathname.includes('/estado/') ||
     location.pathname.startsWith('/dev')
 
   const handleInactivityLogout = useCallback(async () => {
@@ -249,6 +256,31 @@ export default function App() {
                 <ComprasHome />
               </ProtectedRoute>
             </SlugGuard>
+          } />
+
+          <Route path="/:slug/taller" element={
+            <SlugGuard>
+              <ProtectedRoute roles={['admin', 'cajero']}>
+                <TallerHome />
+              </ProtectedRoute>
+            </SlugGuard>
+          } />
+          <Route path="/:slug/taller/nueva" element={
+            <SlugGuard>
+              <ProtectedRoute roles={['admin', 'cajero']}>
+                <NuevaOrden />
+              </ProtectedRoute>
+            </SlugGuard>
+          } />
+          <Route path="/:slug/taller/:id" element={
+            <SlugGuard>
+              <ProtectedRoute roles={['admin', 'cajero']}>
+                <DetalleOrden />
+              </ProtectedRoute>
+            </SlugGuard>
+          } />
+          <Route path="/:slug/estado/:codigo" element={
+            <SlugGuard><EstadoPublico /></SlugGuard>
           } />
 
           <Route path="/:slug/pedir" element={

@@ -35,7 +35,14 @@ export default function FormDatos({ datos, onDatos, logoActual, archivo, onArchi
         <input type="number" inputMode="numeric" min="0" value={datos.delivery_fee} onChange={set('delivery_fee')} className={`${campoClase} font-mono`} />
       </Campo>
 
-      {'usa_cocina' in datos && (
+      {'usa_taller' in datos && (
+        <label className="flex items-start gap-2.5 text-sm text-zinc-800">
+          <input type="checkbox" checked={datos.usa_taller} onChange={e => onDatos({ ...datos, usa_taller: e.target.checked })} className="size-4 mt-0.5 accent-[var(--brand)]" />
+          <span>Servicio técnico (taller de reparaciones)<span className="block text-xs text-zinc-500">Recibe equipos para arreglar con los datos del cliente, marca, modelo e IMEI. Quita mesas, cocina y domicilios; deja Taller, Caja y Admin.</span></span>
+        </label>
+      )}
+
+      {'usa_cocina' in datos && !datos.usa_taller && (
         <label className="flex items-start gap-2.5 text-sm text-zinc-800">
           <input type="checkbox" checked={datos.usa_cocina} onChange={e => onDatos({ ...datos, usa_cocina: e.target.checked })} className="size-4 mt-0.5 accent-[var(--brand)]" />
           <span>Los pedidos pasan por cocina<span className="block text-xs text-zinc-500">Sin marcar (p. ej. un bar que prepara en la barra): lo enviado se cobra de una, sin que cocina lo confirme.</span></span>
