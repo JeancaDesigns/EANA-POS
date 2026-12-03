@@ -14,19 +14,19 @@ set search_path = public
 as $$
 declare
   rid uuid := public.current_restaurant_id();
-  it jsonb; prod record; imei text; unidades int := 0; sumados numeric := 0; repetidos text[] := '{}';
+  it jsonb; prod record; v_imei text; unidades int := 0; sumados numeric := 0; repetidos text[] := '{}';
 begin
   if rid is null then raise exception 'No hay un negocio elegido'; end if;
   for it in select * from jsonb_array_elements(coalesce(p->'items', '[]')) loop
     select * into prod from public.taller_productos where id = (it->>'producto_id')::uuid and restaurant_id = rid for update;
     if not found then raise exception 'Producto no encontrado'; end if;
     if prod.con_imei then
-      for imei in select regexp_replace(x, '\s', '', 'g') from jsonb_array_elements_text(coalesce(it->'imeis', '[]')) x loop
-        if exists (select 1 from public.taller_unidades where restaurant_id = rid and taller_unidades.imei = imei) then
-          repetidos := repetidos || imei;
+      for v_imei in select regexp_replace(x, '\s', '', 'g') from jsonb_array_elements_text(coalesce(it->'imeis', '[]')) x loop
+        if exists (select 1 from public.taller_unidades where restaurant_id = rid and taller_unidades.imei = v_imei) then
+          repetidos := repetidos || v_imei;
         else
           insert into public.taller_unidades (restaurant_id, producto_id, imei, costo)
-          values (rid, prod.id, imei, coalesce(nullif((it->>'costo')::numeric, 0), prod.costo));
+          values (rid, prod.id, v_imei, coalesce(nullif((it->>'costo')::numeric, 0), prod.costo));
           unidades := unidades + 1;
         end if;
       end loop;
