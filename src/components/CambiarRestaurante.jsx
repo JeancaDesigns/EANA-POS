@@ -44,10 +44,10 @@ export default function CambiarRestaurante({ onClose }) {
 
   return (
     <div className="fixed inset-0 z-[120] bg-black/40 backdrop-blur-[2px] flex items-center justify-center p-4" onClick={onClose}>
-      <div role="dialog" aria-label="Cambiar de restaurante" onClick={e => e.stopPropagation()}
+      <div role="dialog" aria-label="Cambiar de negocio" onClick={e => e.stopPropagation()}
         className="w-full max-w-sm bg-surface rounded-2xl shadow-pop border border-zinc-200 p-5 flex flex-col gap-3">
         <div className="flex items-center justify-between">
-          <h2 className="text-lg font-extrabold text-zinc-900 tracking-tight">Cambiar de restaurante</h2>
+          <h2 className="text-lg font-extrabold text-zinc-900 tracking-tight">Cambiar de negocio</h2>
           <button onClick={onClose} aria-label="Cerrar" className="w-10 h-10 rounded-xl flex items-center justify-center text-zinc-500 hover:bg-zinc-100">
             <X size={18} />
           </button>

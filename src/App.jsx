@@ -53,10 +53,10 @@ function SlugGuard({ children }) {
   if (valid === false) return (
     <div className="min-h-screen bg-canvas flex flex-col items-center justify-center gap-4 px-4">
       <h1 className="text-zinc-900 font-bold text-xl tracking-tight">
-        Restaurante no encontrado
+        Negocio no encontrado
       </h1>
       <p className="text-zinc-400 text-sm text-center">
-        El enlace que usaste no corresponde a ningún restaurante registrado.
+        El enlace que usaste no corresponde a ningún negocio registrado.
       </p>
       <button
         onClick={() => window.location.href = '/'}

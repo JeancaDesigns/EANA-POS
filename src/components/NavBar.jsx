@@ -79,7 +79,7 @@ export default function NavBar() {
           if (!variosRestaurantes) return marca
           // Con varios restaurantes, el logo abre el selector (la flechita lo indica)
           return (
-            <button onClick={() => setElegir(true)} aria-label="Cambiar de restaurante" title="Cambiar de restaurante"
+            <button onClick={() => setElegir(true)} aria-label="Cambiar de negocio" title="Cambiar de negocio"
               className="relative rounded-xl hover:ring-2 hover:ring-[var(--brand-border)] transition-shadow">
               {marca}
               <span className="absolute -bottom-1 -right-1 w-5 h-5 rounded-full bg-surface border border-zinc-200 shadow-sm flex items-center justify-center text-zinc-600">
