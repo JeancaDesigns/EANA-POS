@@ -18,6 +18,9 @@ import TallerHome from './pages/taller/TallerHome'
 import NuevaOrden from './pages/taller/NuevaOrden'
 import DetalleOrden from './pages/taller/DetalleOrden'
 import EstadoPublico from './pages/taller/EstadoPublico'
+import Vender from './pages/taller/Vender'
+import InventarioTaller from './pages/taller/Inventario'
+import ResumenTaller from './pages/taller/Resumen'
 import RestaurantSelector from './pages/RestaurantSelector'
 import NavBar from './components/NavBar'
 import StatusDrawer from './components/StatusDrawer'
@@ -276,6 +279,27 @@ export default function App() {
             <SlugGuard>
               <ProtectedRoute roles={['admin', 'cajero']}>
                 <DetalleOrden />
+              </ProtectedRoute>
+            </SlugGuard>
+          } />
+          <Route path="/:slug/vender" element={
+            <SlugGuard>
+              <ProtectedRoute roles={['admin', 'cajero']}>
+                <Vender />
+              </ProtectedRoute>
+            </SlugGuard>
+          } />
+          <Route path="/:slug/inventario" element={
+            <SlugGuard>
+              <ProtectedRoute roles={['admin', 'cajero']}>
+                <InventarioTaller />
+              </ProtectedRoute>
+            </SlugGuard>
+          } />
+          <Route path="/:slug/resumen" element={
+            <SlugGuard>
+              <ProtectedRoute roles={['admin', 'cajero']}>
+                <ResumenTaller />
               </ProtectedRoute>
             </SlugGuard>
           } />
