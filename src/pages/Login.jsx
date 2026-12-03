@@ -87,6 +87,7 @@ export default function Login() {
     let volver = null
     try { volver = sessionStorage.getItem('volver-a'); sessionStorage.removeItem('volver-a') } catch { /* sin storage */ }
     if (volver && volver.startsWith(`/${slug}/`) && profile.roles.length > 0) navigate(volver)
+    else if (useAuthStore.getState().modules?.includes('taller') && profile.roles.some(r => ['admin', 'dev', 'cajero'].includes(r))) navigate(`/${slug}/taller`)
     else if (profile.roles.includes('cocina')) navigate(`/${slug}/cocina`)
     else if (profile.roles.includes('cajero')) navigate(`/${slug}/caja`)
     else if (profile.roles.includes('mesero')) navigate(`/${slug}/mesero`)

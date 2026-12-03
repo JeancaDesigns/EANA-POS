@@ -1,7 +1,7 @@
 import { useNavigate, useLocation } from 'react-router-dom'
 import { useAuthStore, signOutAndClear } from '../store/authStore'
 import {
-  UtensilsCrossed, Wallet, ChefHat, Bike, Settings, LogOut, Clock, ShoppingCart, ArrowLeftRight,
+  UtensilsCrossed, Wallet, ChefHat, Bike, Settings, LogOut, Clock, ShoppingCart, ArrowLeftRight, Wrench,
 } from 'lucide-react'
 import { confirmar } from '../utils/dialogo'
 import { useState } from 'react'
@@ -9,6 +9,7 @@ import CambiarRestaurante from './CambiarRestaurante'
 import { useMisRestaurantes } from '../hooks/useMisRestaurantes'
 
 const NAV_ITEMS = {
+  taller: { path: 'taller', label: 'Taller', icon: Wrench, modulo: 'taller' },
   mesero: { path: 'mesero', label: 'Mesas', icon: UtensilsCrossed },
   caja: { path: 'caja', label: 'Caja', icon: Wallet },
   cocina: { path: 'cocina', label: 'Cocina', icon: ChefHat },
@@ -19,13 +20,13 @@ const NAV_ITEMS = {
 }
 
 const ROLE_TABS = {
-  admin: ['mesero', 'caja', 'cocina', 'domiciliario', 'turno', 'compras', 'admin'],
-  cajero: ['mesero', 'caja', 'cocina', 'turno'],
+  admin: ['taller', 'mesero', 'caja', 'cocina', 'domiciliario', 'turno', 'compras', 'admin'],
+  cajero: ['taller', 'mesero', 'caja', 'cocina', 'turno'],
   mesero: ['mesero', 'cocina', 'turno'],
   cocina: ['cocina', 'turno'],
   domiciliario: ['domiciliario', 'turno'],
   // El dev ve lo mismo que un admin en cualquier restaurante (sin marcar turno: no es del personal)
-  dev: ['mesero', 'caja', 'cocina', 'domiciliario', 'compras', 'admin'],
+  dev: ['taller', 'mesero', 'caja', 'cocina', 'domiciliario', 'compras', 'admin'],
 }
 
 export default function NavBar() {
@@ -94,7 +95,7 @@ export default function NavBar() {
         {orderedTabs.map(tab => {
           const item = NAV_ITEMS[tab]
           const fullPath = `/${slug}/${item.path}`
-          const isActive = location.pathname === fullPath
+          const isActive = location.pathname === fullPath || location.pathname.startsWith(`${fullPath}/`)
           const Icon = item.icon
 
           return (

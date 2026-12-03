@@ -123,7 +123,7 @@ function Resumen({ restaurante, resumen }) {
 }
 
 function Datos({ restaurante, onGuardado }) {
-  const [datos, setDatos] = useState(() => ({ ...datosDesde(restaurante), usa_cocina: (restaurante.modules || []).includes('cocina'), usa_asistencia: (restaurante.modules || []).includes('asistencia') }))
+  const [datos, setDatos] = useState(() => ({ ...datosDesde(restaurante), usa_cocina: (restaurante.modules || []).includes('cocina'), usa_asistencia: (restaurante.modules || []).includes('asistencia'), usa_taller: (restaurante.modules || []).includes('taller') }))
   const [archivo, setArchivo] = useState(null)
   const [archivoTicket, setArchivoTicket] = useState(null)
   const [guardando, setGuardando] = useState(false)
@@ -134,8 +134,14 @@ function Datos({ restaurante, onGuardado }) {
     const cambios = datosAGuardar(datos)
     // Cocina: módulo 'cocina' (sin él, lo que se pide se cobra de una; ver src/utils/cocina.js)
     // Asistencia: módulo 'asistencia' (control de turnos con QR y nómina; ver src/utils/asistencia.js)
-    const base = (restaurante.modules || []).filter(m => m !== 'cocina' && m !== 'asistencia')
-    cambios.modules = [...base, ...(datos.usa_cocina ? ['cocina'] : []), ...(datos.usa_asistencia ? ['asistencia'] : [])]
+    // Taller: servicio técnico (reparaciones); sin mesas, cocina ni domicilios (ver src/utils/taller.js)
+    const base = (restaurante.modules || []).filter(m => !['cocina', 'asistencia', 'taller'].includes(m))
+    const asistencia = datos.usa_asistencia ? ['asistencia'] : []
+    if (datos.usa_taller) cambios.modules = ['taller', 'caja', 'admin', ...asistencia]
+    else {
+      const restaurante = base.includes('mesero') ? base : [...new Set(['mesero', 'caja', 'domiciliario', 'admin', ...base])]
+      cambios.modules = [...restaurante, ...(datos.usa_cocina ? ['cocina'] : []), ...asistencia]
+    }
     let falloLogo = ''
     if (archivo) {
       try { cambios.logo_url = await subirLogo(restaurante.slug, archivo) } catch (e) { falloLogo = e.message }
