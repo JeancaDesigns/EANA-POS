@@ -36,7 +36,9 @@ export default function LectorCamara({ onCodigo, onCerrar, continuo = false, tit
 
   useEffect(() => {
     let vivo = true, stream = null, timer = null
-    const vistos = new Map() // código → última vez (para no leer el mismo 10 veces seguidas)
+    // código → última vez que estaba en el cuadro. Un código se cuenta otra vez solo cuando salió del cuadro
+    // (más de 0,6 s sin verlo) y volvió: así se pasan 15 productos iguales seguidos, y uno quieto no se cuenta doble.
+    const vistos = new Map()
     async function empezar() {
       try {
         stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: 'environment' } }, audio: false })
@@ -50,8 +52,9 @@ export default function LectorCamara({ onCodigo, onCerrar, continuo = false, tit
             if (video.current.readyState >= 2) {
               const encontrados = await detector.detect(video.current)
               const codigo = encontrados[0]?.rawValue?.trim()
-              if (codigo && Date.now() - (vistos.get(codigo) || 0) > 2000) {
-                vistos.set(codigo, Date.now())
+              const antes = codigo ? vistos.get(codigo) || 0 : 0
+              if (codigo) vistos.set(codigo, Date.now())
+              if (codigo && Date.now() - antes > 600) {
                 try { navigator.vibrate?.(60) } catch { /* sin vibración */ }
                 // onCodigo puede devolver un texto para mostrar abajo (p. ej. «＋1 Vidrio 9D»)
                 const r = onCodigoRef.current(codigo)
@@ -60,7 +63,7 @@ export default function LectorCamara({ onCodigo, onCerrar, continuo = false, tit
               }
             }
           } catch { /* cuadro sin código */ }
-          timer = setTimeout(leer, 200)
+          timer = setTimeout(leer, 120)
         }
         leer()
       } catch (e) {

@@ -132,7 +132,7 @@ export default function RecibirMercancia({ rid, productos: iniciales, onCerrar, 
                 {!l.producto.con_imei && (
                   <span className="flex items-center gap-1">
                     <button onClick={() => sumar(l.producto, x => ({ ...x, cantidad: Math.max(0, x.cantidad - 1) }))} aria-label="Menos" className="size-8 rounded-lg border border-zinc-200 flex items-center justify-center"><Minus size={14} /></button>
-                    <span className="w-8 text-center font-bold">{l.cantidad}</span>
+                    <input inputMode="numeric" value={l.cantidad} onChange={e => sumar(l.producto, x => ({ ...x, cantidad: soloNumero(e.target.value) }))} aria-label={`Cantidad de ${l.producto.nombre}`} className="w-14 h-8 text-center font-bold rounded-lg border border-zinc-200 bg-surface" />
                     <button onClick={() => sumar(l.producto, x => ({ ...x, cantidad: x.cantidad + 1 }))} aria-label="Más" className="size-8 rounded-lg border border-zinc-200 flex items-center justify-center"><Plus size={14} /></button>
                   </span>
                 )}
