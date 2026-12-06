@@ -32,14 +32,18 @@ export function ProveedorAvisos({ children }) {
 // ── Diálogo (en el celular sale desde abajo) ───────────────────────────────
 export function Dialogo({ titulo, subtitulo, onCerrar, children, pie, ancho = 'medio' }) {
   const caja = useRef(null)
+  // onCerrar llega como función nueva en cada render (al escribir cada letra): si el efecto dependiera de ella,
+  // se volvería a correr y movería el foco, y en el celular el teclado se cierra y se abre con cada letra.
+  const cerrar = useRef(onCerrar)
+  useEffect(() => { cerrar.current = onCerrar })
   useEffect(() => {
     const prev = document.activeElement
-    const tecla = e => { if (e.key === 'Escape') onCerrar() }
+    const tecla = e => { if (e.key === 'Escape') cerrar.current() }
     document.addEventListener('keydown', tecla)
     document.body.classList.add('con-dialogo')
     caja.current?.querySelector('input:not([type=hidden]), select, textarea, button')?.focus({ preventScroll: true })
     return () => { document.removeEventListener('keydown', tecla); document.body.classList.remove('con-dialogo'); prev?.focus?.() }
-  }, [onCerrar])
+  }, [])
   return (
     <div className="velo" onMouseDown={e => { if (e.target === e.currentTarget) onCerrar() }}>
       <div className={`dialogo ${ancho}`} role="dialog" aria-modal="true" aria-label={titulo} ref={caja}>
