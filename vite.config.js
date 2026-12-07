@@ -11,7 +11,11 @@ function commitCorto() {
   if (process.env.VERCEL_GIT_COMMIT_SHA) return process.env.VERCEL_GIT_COMMIT_SHA.slice(0, 7)
   try { return execSync('git rev-parse --short HEAD').toString().trim() } catch { return 'local' }
 }
+// Identifica cada compilación: va dentro del código y en dist/version.json; si el publicado es otro,
+// el POS muestra "Hay una versión nueva" (src/components/AvisoVersion.jsx).
+const BUILD = String(Date.now())
 const APP_VERSION = {
+  build: BUILD,
   commit: commitCorto(),
   fecha: new Date().toLocaleString('es-CO', {
     timeZone: 'America/Bogota', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit',
@@ -23,6 +27,7 @@ function versionPlugin() {
     name: 'generate-version-json',
     writeBundle() {
       const version = {
+        build: BUILD,
         version: new Date().toISOString(),
         timestamp: Date.now()
       }
@@ -37,7 +42,9 @@ export default defineConfig({
     react(),
     tailwindcss(),
     VitePWA({
-      registerType: 'autoUpdate',
+      // 'prompt': la versión nueva se descarga sola pero no recarga la página; el POS muestra el aviso
+      // "Hay una versión nueva" y se aplica al tocar Actualizar (no se corta un cobro a la mitad).
+      registerType: 'prompt',
       workbox: {
         globPatterns: ['**/*.{js,css,html,ico,png,svg,woff2}'],
         runtimeCaching: [

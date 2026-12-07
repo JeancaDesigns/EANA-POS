@@ -1,7 +1,6 @@
 import { Routes, Route, Navigate, useNavigate } from 'react-router-dom'
 import { useEffect, useState, useCallback } from 'react'
 import { useAuthStore, signOutAndClear, cambiarRestaurante } from './store/authStore'
-import { useInactivityTimer } from './hooks/useInactivityTimer'
 import { useCajaAbierta } from './hooks/useCajaAbierta'
 import { useLocation, useParams } from 'react-router-dom'
 import { supabase } from './supabaseClient'
@@ -26,6 +25,7 @@ import NavBar from './components/NavBar'
 import StatusDrawer from './components/StatusDrawer'
 import DialogoHost from './components/Dialogo'
 import Asistente from './components/Asistente'
+import AvisoVersion from './components/AvisoVersion'
 import IntroEana from './components/IntroEana'
 import 'leaflet/dist/leaflet.css'
 import { useSyncQueue } from './hooks/useSyncQueue'
@@ -160,24 +160,19 @@ export default function App() {
     location.pathname.includes('/estado/') ||
     location.pathname.startsWith('/dev')
 
-  const handleInactivityLogout = useCallback(async () => {
+  const cerrarSesion = useCallback(async () => {
     await signOutAndClear()
     navigate('/')
   }, [navigate])
 
   // Comandas impresas solas en el equipo que sea estación de impresión (Caja)
-  const esEstacionImpresion = useEstacionImpresion(user && !isPublicRoute ? user.restaurant_id : null)
+  useEstacionImpresion(user && !isPublicRoute ? user.restaurant_id : null)
 
-  // La pantalla de cocina y la estación de impresión suelen estar fijas y sin tocar: si se
-  // cierra la sesión dejan de llegar (o de imprimirse) las comandas. Allí no aplica el cierre por inactividad.
-  const isKitchenScreen = location.pathname.endsWith('/cocina')
-  // Meseros (sin rol de caja, admin ni dev): no se les cierra la sesión por inactividad;
-  // en cambio, solo pueden usar el sistema mientras haya una caja abierta.
+  // A nadie se le cierra la sesión por inactividad (caja, cocina, estación de impresión y admin quedan
+  // fijos y sin tocar). Meseros (sin rol de caja, admin ni dev): solo pueden usar el sistema mientras
+  // haya una caja abierta.
   const soloMesero = !!user?.roles?.includes('mesero') && !user.roles.some(r => ['admin', 'cajero', 'dev'].includes(r))
   const cajaAbierta = useCajaAbierta(soloMesero && !isPublicRoute ? user.restaurant_id : null)
-  const { showWarning, countdown, cancelLogout } = useInactivityTimer(
-    user && !isPublicRoute && !isKitchenScreen && !esEstacionImpresion && !soloMesero ? handleInactivityLogout : null
-  )
 
   useEffect(() => {
     init()
@@ -334,74 +329,14 @@ export default function App() {
             <h2 className="text-xl font-extrabold tracking-tight text-zinc-900">La caja está cerrada</h2>
             <p className="text-sm text-zinc-500 mt-1 max-w-xs">Cuando abran la caja, esta pantalla se quita sola y puedes tomar pedidos.</p>
           </div>
-          <button onClick={handleInactivityLogout} className="h-11 px-5 rounded-xl border border-zinc-300 bg-surface text-sm font-bold text-zinc-700">
+          <button onClick={cerrarSesion} className="h-11 px-5 rounded-xl border border-zinc-300 bg-surface text-sm font-bold text-zinc-700">
             Cerrar sesión
           </button>
         </div>
       )}
 
-      {/* ── Modal inactividad ── */}
-      {showWarning && user && !isPublicRoute && (
-        <div
-          className="fixed inset-0 z-[200] flex items-center justify-center p-4"
-          style={{ background: 'rgba(0,0,0,0.6)', backdropFilter: 'blur(8px)' }}
-        >
-          <div className="
-            w-full max-w-sm
-            bg-surface rounded-3xl
-            border border-zinc-200
-            shadow-pop p-8 text-center
-          ">
-            <div className="
-              w-20 h-20 rounded-full mx-auto mb-6
-              flex items-center justify-center
-              bg-orange-50 border-4 border-orange-200
-            ">
-              <span className="text-3xl font-black text-orange-500">
-                {countdown}
-              </span>
-            </div>
-
-            <h2 className="text-zinc-900 font-bold text-xl tracking-tight mb-2">
-              ¿Sigues ahí?
-            </h2>
-            <p className="text-zinc-400 text-sm mb-6">
-              Por seguridad, la sesión se cerrará automáticamente en{' '}
-              <span className="font-bold text-orange-500">
-                {countdown} segundo{countdown !== 1 ? 's' : ''}
-              </span>{' '}
-              por inactividad.
-            </p>
-
-            <div className="flex flex-col gap-3">
-              <button
-                onClick={cancelLogout}
-                className="
-                  w-full py-4 rounded-2xl
-                  font-bold text-white
-                  bg-[var(--brand)] hover:bg-[var(--brand-hover)]
-                  shadow-[0_4px_20px_var(--brand-shadow)]
-                  transition-all duration-200
-                  active:scale-[0.98]
-                "
-              >
-                Seguir conectado
-              </button>
-              <button
-                onClick={handleInactivityLogout}
-                className="
-                  w-full py-3 rounded-2xl
-                  font-semibold text-sm
-                  text-zinc-400 hover:text-red-500
-                  transition-colors
-                "
-              >
-                Cerrar sesión ahora
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
+      {/* ── Aviso de versión nueva (no recarga solo) ── */}
+      {user && !location.pathname.includes('/pedir') && !location.pathname.includes('/estado/') && <AvisoVersion />}
 
     </>
   )

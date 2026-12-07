@@ -257,7 +257,7 @@ export default function StatusDrawer() {
                 </label>
               ))}
               {(impresion.estacionComandas || impresion.estacionWeb) && (
-                <p className="text-xs text-orange-700">Actívalo en un solo equipo y deja el POS abierto aquí. Esta pantalla no cierra sesión por inactividad.</p>
+                <p className="text-xs text-orange-700">Actívalo en un solo equipo y deja el POS abierto aquí.</p>
               )}
             </div>
             <button
