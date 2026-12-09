@@ -94,6 +94,7 @@ export function datosDesde(r) {
     bre_b_key: r.bre_b_key || '',
     ticket_solo_logo: !!r.ticket_solo_logo,
     reporte_correo: r.reporte_correo || '',
+    garantia_dias: String(r.garantia_dias ?? 30),
   }
 }
 
@@ -112,5 +113,6 @@ export function datosAGuardar(d) {
     bre_b_key: d.bre_b_key.trim() || null,
     ticket_solo_logo: !!d.ticket_solo_logo,
     reporte_correo: (d.reporte_correo || '').trim() || null,
+    garantia_dias: Math.min(3650, Math.max(0, parseInt(d.garantia_dias) || 0)),
   }
 }

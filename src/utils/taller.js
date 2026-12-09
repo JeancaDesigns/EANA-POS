@@ -46,13 +46,13 @@ export function whatsapp(telefono, texto) {
 }
 
 // El mensaje según el estado: al recibir es el "recibo" (no hay impresora)
-export function mensaje({ orden, cliente, local, slug, items, pagos }) {
+export function mensaje({ orden, cliente, local, slug, items, pagos, garantiaDias = 30 }) {
   const c = cuentas(orden, items, pagos)
   const hola = `Hola ${cliente?.nombre?.split(' ')[0] || ''}`.trim()
   const eq = `${equipoDe(orden)} (orden ${numeroOrden(orden.numero)})`
   const enlace = `Mira cómo va aquí: ${enlaceEstado(slug, orden.codigo)}`
   if (orden.estado === 'listo') return `${hola}, tu ${eq} ya está listo para recoger en ${local}.${c.saldo ? ` Saldo a pagar: ${pesos(c.saldo)}.` : ''}\n${enlace}`
-  if (orden.estado === 'entregado') return `${hola}, gracias por confiar en ${local}. Entregamos tu ${eq}. Garantía de 30 días sobre la reparación.`
+  if (orden.estado === 'entregado') return `${hola}, gracias por confiar en ${local}. Entregamos tu ${eq}. ${garantiaDias > 0 ? `Garantía de ${garantiaDias} días sobre la reparación.` : ''}`.trim()
   if (orden.estado === 'recibido') {
     return [
       `${hola}, recibimos tu ${eq} en ${local}.`,
