@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
-import { Plus, Search, ChevronDown, ChevronUp, ScanLine } from 'lucide-react'
+import { Plus, Search, ChevronDown, ChevronUp, ScanLine, Printer } from 'lucide-react'
 import { supabase } from '../../supabaseClient'
 import { useAuthStore } from '../../store/authStore'
 import { useRecarga } from '../../hooks/useRecarga'
@@ -7,15 +7,19 @@ import { avisar } from '../../utils/dialogo'
 import { CATEGORIAS, pesos } from '../../utils/taller'
 import LectorCamara from '../../components/LectorCamara'
 import RecibirMercancia from './RecibirMercancia'
+import { codigoInterno, imprimirEtiquetas, FORMATOS_ETIQUETA } from '../../utils/codigoBarras'
 
 // Inventario del taller: celulares (unidad por unidad con su IMEI), accesorios, repuestos y servicios.
 const normal = s => String(s ?? '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase()
 const soloNumero = s => Number(String(s).replace(/\D/g, '')) || 0
 const campo = 'h-10 px-3 rounded-xl border border-zinc-200 bg-surface text-sm text-zinc-900 outline-none focus:border-[var(--brand)]'
+function leerFormato() {
+  try { return localStorage.getItem('taller.etiqueta') || 'rollo' } catch { return 'rollo' }
+}
 const VACIO = { nombre: '', categoria: 'Accesorios', codigo: '', costo: '', precio: '', stock: '', minimo: '', con_imei: false }
 
 export default function Inventario() {
-  const { user } = useAuthStore()
+  const { user, restaurantName } = useAuthStore()
   const rid = user?.restaurant_id
   const { tick, recargar } = useRecarga()
   const [productos, setProductos] = useState(null)
@@ -27,6 +31,7 @@ export default function Inventario() {
   const [entrada, setEntrada] = useState({ cantidad: '', costo: '', imei: '', precio: '' })
   const [recibiendo, setRecibiendo] = useState(false)
   const [camara, setCamara] = useState(null) // 'buscar' | producto (IMEI de una unidad)
+  const [etiqueta, setEtiqueta] = useState({ cantidad: '', formato: leerFormato() })
 
   useEffect(() => {
     if (!rid) return
@@ -93,6 +98,25 @@ export default function Inventario() {
     if (error) avisar(error.message); else { setEntrada({ ...entrada, precio: '' }); recargar() }
   }
 
+  // Etiquetas con código de barras. Si el producto no trae código (genéricos), se le inventa uno y se guarda.
+  async function etiquetas(p) {
+    let codigo = p.codigo
+    if (!codigo) {
+      for (let intento = 0; intento < 3 && !codigo; intento++) {
+        const nuevoCodigo = codigoInterno()
+        const { error } = await supabase.from('taller_productos').update({ codigo: nuevoCodigo }).eq('id', p.id)
+        if (!error) codigo = nuevoCodigo
+        else if (!error.message.includes('taller_productos_codigo')) { avisar(error.message); return }
+      }
+      if (!codigo) { avisar('No se pudo crear el código. Intenta de nuevo.'); return }
+      setProductos(ps => ps.map(x => (x.id === p.id ? { ...x, codigo } : x)))
+    }
+    const cantidad = soloNumero(etiqueta.cantidad) || Math.max(1, Number(p.stock) || 1)
+    try { localStorage.setItem('taller.etiqueta', etiqueta.formato) } catch { /* sin almacenamiento */ }
+    try { imprimirEtiquetas({ nombre: p.nombre, codigo, precio: p.precio, negocio: restaurantName, cantidad, formato: etiqueta.formato }) }
+    catch (e) { avisar(e.message) }
+  }
+
   return (
     <div className="min-h-screen bg-canvas">
       <div className="max-w-[1300px] mx-auto px-4 lg:px-7 pt-6 pb-28 flex flex-col gap-4">
@@ -120,7 +144,10 @@ export default function Inventario() {
               <select value={nuevo.categoria} onChange={e => setNuevo({ ...nuevo, categoria: e.target.value, con_imei: e.target.value === 'Celulares' })} aria-label="Categoría" className={campo}>
                 {CATEGORIAS.map(c => <option key={c}>{c}</option>)}
               </select>
-              <input value={nuevo.codigo} onChange={e => setNuevo({ ...nuevo, codigo: e.target.value })} placeholder="Código de barras (opcional)" aria-label="Código de barras" className={`${campo} font-mono`} />
+              <div className="flex gap-2">
+                <input value={nuevo.codigo} onChange={e => setNuevo({ ...nuevo, codigo: e.target.value })} placeholder="Código de barras (opcional)" aria-label="Código de barras" className={`${campo} font-mono flex-1 min-w-0`} />
+                <button type="button" onClick={() => setNuevo({ ...nuevo, codigo: codigoInterno() })} title="Para productos que no traen código: se inventa uno y luego imprimes la etiqueta" className="h-10 px-3 rounded-xl border border-zinc-300 bg-surface text-xs font-semibold text-zinc-700 whitespace-nowrap">Crear código</button>
+              </div>
               <input inputMode="numeric" value={nuevo.costo} onChange={e => setNuevo({ ...nuevo, costo: e.target.value })} placeholder="Costo (lo que te cuesta)" aria-label="Costo" className={campo} />
               <input inputMode="numeric" value={nuevo.precio} onChange={e => setNuevo({ ...nuevo, precio: e.target.value })} placeholder="Precio de venta" aria-label="Precio de venta" className={campo} />
               {nuevo.categoria !== 'Servicios' && !nuevo.con_imei && <input inputMode="numeric" value={nuevo.stock} onChange={e => setNuevo({ ...nuevo, stock: e.target.value })} placeholder="Cuántos hay" aria-label="Cuántos hay" className={campo} />}
@@ -180,6 +207,13 @@ export default function Inventario() {
                       {p.con_imei && <button onClick={() => setCamara(p)} aria-label="Leer el IMEI con la cámara" className="h-10 px-3 rounded-xl border border-zinc-300 bg-surface text-zinc-700"><ScanLine size={18} /></button>}
                       <input inputMode="numeric" value={entrada.costo} onChange={e => setEntrada({ ...entrada, costo: e.target.value })} placeholder={`Costo (${pesos(p.costo)})`} aria-label="Costo" className={`${campo} w-36`} />
                       <button onClick={() => guardarEntrada(p)} className="h-10 px-4 rounded-xl bg-[var(--brand)] text-white text-sm font-bold">{p.con_imei ? 'Agregar unidad' : 'Sumar'}</button>
+                    </div>}
+                    {p.categoria !== 'Servicios' && <div className="flex flex-wrap gap-2 items-center">
+                      <input inputMode="numeric" value={etiqueta.cantidad} onChange={e => setEtiqueta({ ...etiqueta, cantidad: e.target.value })} placeholder={`Etiquetas (${Math.max(1, Number(p.stock) || 1)})`} aria-label="Cuántas etiquetas" className={`${campo} w-36`} />
+                      <select value={etiqueta.formato} onChange={e => setEtiqueta({ ...etiqueta, formato: e.target.value })} aria-label="Tipo de papel" className={`${campo} w-56`}>
+                        {FORMATOS_ETIQUETA.map(f => <option key={f.id} value={f.id}>{f.nombre}</option>)}
+                      </select>
+                      <button onClick={() => etiquetas(p)} className="h-10 px-4 rounded-xl border border-zinc-300 bg-surface text-sm font-semibold flex items-center gap-1.5"><Printer size={16} aria-hidden="true" /> {p.codigo ? 'Imprimir etiquetas' : 'Crear código e imprimir'}</button>
                     </div>}
                     <div className="flex flex-wrap gap-2 items-center">
                       <input inputMode="numeric" value={entrada.precio || ''} onChange={e => setEntrada({ ...entrada, precio: e.target.value })} placeholder={`Precio de venta (${pesos(p.precio)})`} aria-label="Nuevo precio de venta" className={`${campo} w-48`} />

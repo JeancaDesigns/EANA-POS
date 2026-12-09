@@ -62,6 +62,7 @@ export default function FormDatos({ datos, onDatos, logoActual, archivo, onArchi
         <Campo etiqueta="Instagram"><input value={datos.instagram} onChange={set('instagram')} placeholder="benditaspapas" className={campoClase} /></Campo>
       </div>
       <Campo etiqueta="Dirección del local"><input value={datos.address} onChange={set('address')} placeholder="Calle 10 # 5-23, barrio Centro" className={campoClase} /></Campo>
+      {datos.usa_taller && <Campo etiqueta="Días de garantía de las reparaciones"><input inputMode="numeric" value={datos.garantia_dias ?? ''} onChange={set('garantia_dias')} placeholder="30" className={campoClase} /></Campo>}
       <Campo etiqueta="Mensaje al pie del ticket"><input value={datos.ticket_message} onChange={set('ticket_message')} placeholder="¡Gracias por su compra!" maxLength={80} className={campoClase} /></Campo>
 
       <Titulo>Reporte semanal</Titulo>

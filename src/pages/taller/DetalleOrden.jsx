@@ -15,7 +15,7 @@ const cuando = d => new Date(d).toLocaleString('es-CO', { day: 'numeric', month:
 export default function DetalleOrden() {
   const { slug, id } = useParams()
   const [params] = useSearchParams()
-  const { user, restaurantName } = useAuthStore()
+  const { user, restaurantName, contactoTicket } = useAuthStore()
   const { tick, recargar } = useRecarga()
   const [d, setD] = useState(null)
   const [diag, setDiag] = useState('')
@@ -49,7 +49,7 @@ export default function DetalleOrden() {
   const cliente = orden.taller_clientes
   const c = cuentas(orden, items, pagos)
   const abierta = ABIERTOS.includes(orden.estado)
-  const textoWa = mensaje({ orden, cliente, local: restaurantName || 'el local', slug, items, pagos })
+  const textoWa = mensaje({ orden, cliente, local: restaurantName || 'el local', slug, items, pagos, garantiaDias: contactoTicket?.garantiaDias ?? 30 })
 
   async function hacer(fn) {
     if (ocupado) return
