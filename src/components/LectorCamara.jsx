@@ -76,7 +76,8 @@ export default function LectorCamara({ onCodigo, onCerrar, continuo = false, tit
 
   return (
     <div className="fixed inset-0 z-[130] bg-black flex flex-col" role="dialog" aria-label={titulo}>
-      <div className="flex items-center justify-between px-4 py-3 text-white">
+      {/* Margen de la zona segura: en el iPhone (app instalada) la barra de arriba quedaba bajo la hora y la X no se podía tocar */}
+      <div className="flex items-center justify-between px-4 pb-3 pt-[max(12px,env(safe-area-inset-top))] text-white">
         <strong>{titulo}</strong>
         <button onClick={onCerrar} aria-label="Cerrar cámara" className="size-11 rounded-xl bg-white/15 flex items-center justify-center"><X size={20} /></button>
       </div>
@@ -84,8 +85,14 @@ export default function LectorCamara({ onCodigo, onCerrar, continuo = false, tit
         <video ref={video} playsInline muted className="absolute inset-0 size-full object-cover" />
         <div className="absolute inset-x-8 top-1/2 -translate-y-1/2 h-40 rounded-2xl border-4 border-white/80 shadow-[0_0_0_9999px_rgba(0,0,0,0.45)]" aria-hidden="true" />
       </div>
-      <div className="px-4 py-4 text-center text-sm text-white/90 min-h-[64px]">
-        {error || ((mensaje || ultimo) ? <><span className="font-bold">{mensaje || ultimo}</span>{continuo ? ' · sigue escaneando' : ''}</> : 'Apunta al código de barras')}
+      <div className="px-4 pt-4 pb-[max(16px,env(safe-area-inset-bottom))] flex flex-col gap-3 text-center text-sm text-white/90">
+        <div className="min-h-[24px]">
+          {error || ((mensaje || ultimo) ? <><span className="font-bold">{mensaje || ultimo}</span>{continuo ? ' · sigue escaneando' : ''}</> : 'Apunta al código de barras')}
+        </div>
+        {/* Escaneo seguido: botón grande abajo, a mano del pulgar, para terminar */}
+        {continuo && (
+          <button onClick={onCerrar} className="h-12 rounded-xl bg-white text-zinc-900 font-bold text-[15px]">Listo, cerrar cámara</button>
+        )}
       </div>
     </div>
   )
