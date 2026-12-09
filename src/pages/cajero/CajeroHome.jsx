@@ -23,6 +23,7 @@ import CorregirPago from '../../components/CorregirPago'
 import { usePorPedir } from '../../hooks/usePorPedir'
 import { PackageMinus } from 'lucide-react'
 import { avisar, confirmar } from '../../utils/dialogo'
+import { buscarDeudores, mismoNombre, nombresParecidos } from '../../utils/nombres'
 import { useRecarga } from '../../hooks/useRecarga'
 import { imprimirHTML, ofrecerImpresion, abrirCajon, hayCajon } from '../../utils/imprimir'
 import { ticketCobro, precuenta } from '../../utils/tickets'
@@ -537,6 +538,30 @@ export default function CajeroHome() {
       avisar(`Lo pagado (${money(sumaPagos)}) + lo fiado (${money(debtValue)}) debe ser igual al total (${money(total)})`)
       return
     }
+    // Fiado a alguien que no se eligió de la lista: si ya existe con el nombre escrito distinto
+    // ("jeanca", "Andres") se usa ese; si hay uno parecido ("Jenaca" ≈ "Jeanca") se pregunta antes de crear otro deudor
+    let deudor = selectedDebtor
+    if (fiado && !deudor && debtorName.trim()) {
+      deudor = existingDebtors.find(d => mismoNombre(d.name, debtorName)) || null
+      if (!deudor) {
+        const parecidos = existingDebtors.filter(d => nombresParecidos(debtorName, d.name))
+        if (parecidos.length === 1) {
+          const p = parecidos[0]
+          if (await confirmar(`Ya hay un cliente que se llama «${p.name}» (debe ${money(p.total_debt)}). ¿El fiado es para esa persona?`,
+            { titulo: '¿Es la misma persona?', aceptar: `Sí, a ${p.name}`, cancelar: 'No, es otra persona', peligro: false })) {
+            deudor = p
+          }
+        }
+        if (!deudor && parecidos.length > 0 && !(await confirmar(
+          `Hay ${parecidos.length === 1 ? 'un cliente' : 'clientes'} con nombre parecido: ${parecidos.map(d => `«${d.name}»`).join(', ')}. ¿Crear igual un cliente nuevo «${debtorName.trim()}»?`,
+          { titulo: 'Cliente nuevo', aceptar: 'Sí, crear cliente nuevo', cancelar: 'Elegir de la lista', peligro: false }))) {
+          setDebtorSuggestions(parecidos)
+          return
+        }
+      }
+      if (deudor) { setSelectedDebtor(deudor); setDebtorName(deudor.name) }
+    }
+    const nombreDeudor = deudor?.name || debtorName.trim()
     setProcesando(true)
     // La propina no es venta: cash/transfer guardan solo la venta y la propina va aparte
     const { tipCash, tipTransfer, ventaEfectivo, ventaTransfer } =
@@ -563,7 +588,7 @@ export default function CajeroHome() {
       deliveryFee,
       pago: {
         efectivo, transferencia, recibido, propina: propinaNum,
-        fiado: debtValue, deudor: fiado ? debtorName.trim() : null,
+        fiado: debtValue, deudor: fiado ? nombreDeudor : null,
       },
       atendio: user?.name,
     })
@@ -636,7 +661,7 @@ export default function CajeroHome() {
           const { data: already } = await supabase.from('debt_movements')
             .select('id').eq('order_id', cobrarOrder.id).eq('type', 'debt').limit(1)
           if (!already?.length) {
-            let debtorId = selectedDebtor?.id || null
+            let debtorId = deudor?.id || null
             if (!debtorId) {
               const { data: existing, error } = await supabase
                 .from('debtors').select('id')
@@ -657,10 +682,11 @@ export default function CajeroHome() {
               if (e2) fail('No se pudo actualizar la deuda', e2)
             } else {
               const { data: newDebtor, error } = await supabase.from('debtors')
-                .insert({ restaurant_id: user.restaurant_id, name: debtorName.trim(), total_debt: debtValue })
+                .insert({ restaurant_id: user.restaurant_id, name: nombreDeudor, total_debt: debtValue })
                 .select().single()
               if (error || !newDebtor) fail('No se pudo crear el deudor', error)
               debtorId = newDebtor.id
+              setExistingDebtors(prev => [...prev, newDebtor])
             }
 
             const { error: mvError } = await supabase.from('debt_movements').insert({
@@ -1447,9 +1473,7 @@ export default function CajeroHome() {
                             onChange={e => {
                               setDebtorName(e.target.value)
                               setSelectedDebtor(null)
-                              setDebtorSuggestions(e.target.value.length > 1
-                                ? existingDebtors.filter(d => d.name.toLowerCase().includes(e.target.value.toLowerCase()))
-                                : [])
+                              setDebtorSuggestions(buscarDeudores(e.target.value, existingDebtors))
                             }}
                             className={`${inputBase} font-sans text-base`}
                           />
