@@ -1,9 +1,10 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { supabase } from '../../supabaseClient'
 import { useAuthStore } from '../../store/authStore'
-import { clasificar, CLASES, ORDEN, REGLAS } from '../../utils/desempeno'
-import { Flame, Activity, Thermometer, Snowflake, TrendingUp, TrendingDown, Search, ChevronDown } from 'lucide-react'
+import { clasificar, CLASES, REGLAS } from '../../utils/desempeno'
+import { Flame, Activity, Thermometer, Snowflake, TrendingUp, TrendingDown, Search, ChevronDown, X } from 'lucide-react'
 import { PlataPorClase } from './PlataPorClase'
+import { Podio, Acciones } from './ResumenDesempeno'
 
 // Desempeño del menú: cada producto comparado con lo mejor de su categoría en las últimas semanas.
 const ICONO = { fuego: Flame, constante: Activity, tibio: Thermometer, frio: Snowflake }
@@ -34,6 +35,14 @@ export default function DesempenoPanel() {
   const [filtro, setFiltro] = useState(null)
   const [buscar, setBuscar] = useState('')
   const [ayuda, setAyuda] = useState(false)
+  const lista = useRef(null)
+
+  // Tocar un plato del podio o de las acciones lo busca en la lista de abajo
+  function verPlato(nombre) {
+    setFiltro(null)
+    setBuscar(nombre)
+    requestAnimationFrame(() => lista.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }))
+  }
 
   useEffect(() => {
     if (!rid) return
@@ -47,7 +56,6 @@ export default function DesempenoPanel() {
   }, [rid, semanas])
 
   const filas = useMemo(() => (datos ? clasificar(datos) : []), [datos])
-  const cuenta = useMemo(() => Object.fromEntries(ORDEN.map(c => [c, filas.filter(f => f.clase === c).length])), [filas])
   const semanasReales = filas[0]?.cuentan.length ?? 0
 
   const visibles = filas
@@ -72,29 +80,24 @@ export default function DesempenoPanel() {
         <p className="text-xs text-zinc-500">Hay ventas de {semanasReales} semana{semanasReales === 1 ? '' : 's'}: la clasificación se afina con más semanas.</p>
       )}
 
-      {/* Las cuatro categorías: tocar una filtra la lista */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
-        {ORDEN.map(c => {
-          const Icon = ICONO[c]
-          const activo = filtro === c
-          return (
-            <button key={c} onClick={() => setFiltro(activo ? null : c)} aria-pressed={activo}
-              className={`text-left rounded-2xl border p-4 flex flex-col items-start justify-start transition-colors ${activo ? TONO[c] : 'border-zinc-200 bg-surface hover:bg-zinc-50'}`}>
-              <span className={`inline-flex w-8 h-8 rounded-lg items-center justify-center border ${TONO[c]}`}><Icon size={17} aria-hidden="true" /></span>
-              <p className="mt-2 text-sm font-bold text-zinc-900">{CLASES[c].nombre}</p>
-              <p className="text-2xl font-extrabold text-zinc-900 tabular-nums">{datos ? cuenta[c] : '…'}</p>
-              <p className="text-xs text-zinc-500 leading-snug mt-1">{CLASES[c].consejo}</p>
-            </button>
-          )
-        })}
-      </div>
+      {!datos && !error && <p className="rounded-2xl border border-zinc-200 bg-surface p-6 text-sm text-zinc-500">Cargando las ventas…</p>}
+
+      {datos && <Podio filas={filas} filtro={filtro} onFiltro={setFiltro} onPlato={verPlato} />}
 
       {datos && <PlataPorClase filas={filas} />}
 
-      <label className="relative block">
+      {datos && <Acciones filas={filas} onPlato={verPlato} />}
+
+      <label ref={lista} className="relative block scroll-mt-4">
         <Search size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-zinc-400" aria-hidden="true" />
         <input value={buscar} onChange={e => setBuscar(e.target.value)} placeholder="Buscar producto"
-          className="w-full h-11 pl-9 pr-3 rounded-xl border border-zinc-200 bg-surface text-sm text-zinc-900 placeholder:text-zinc-400" />
+          className="w-full h-11 pl-9 pr-10 rounded-xl border border-zinc-200 bg-surface text-sm text-zinc-900 placeholder:text-zinc-400" />
+        {buscar && (
+          <button onClick={() => setBuscar('')} aria-label="Borrar búsqueda"
+            className="absolute right-1.5 top-1/2 -translate-y-1/2 w-8 h-8 rounded-lg flex items-center justify-center text-zinc-500 hover:text-zinc-900">
+            <X size={16} />
+          </button>
+        )}
       </label>
 
       {categorias.map(cat => (
