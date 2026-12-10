@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import {
-  LayoutDashboard, Wallet, Receipt, UtensilsCrossed, Boxes, Grid3x3, Users, Settings, ChevronDown, X, Check, Clock,
+  LayoutDashboard, Wallet, Receipt, UtensilsCrossed, Boxes, Grid3x3, Users, Settings, ChevronDown, X, Check, Clock, Flame,
 } from 'lucide-react'
 import { useAuthStore } from '../../store/authStore'
 
@@ -13,6 +13,7 @@ import ReportesPanel from './ReportesPanel'
 import CajaPanel from './CajaPanel'
 import InventarioPanel from './InventarioPanel'
 import AsistenciaPanel from './AsistenciaPanel'
+import DesempenoPanel from './DesempenoPanel'
 
 // Secciones de administración agrupadas (estilo panel de configuración)
 const GROUPS = [
@@ -20,6 +21,7 @@ const GROUPS = [
     label: 'Negocio',
     items: [
       { key: 'reportes', label: 'Dashboard', desc: 'Ventas, productos y tendencias', icon: LayoutDashboard, Panel: ReportesPanel },
+      { key: 'desempeno', label: 'Desempeño del menú', desc: 'Qué está en fuego y qué está frío', icon: Flame, Panel: DesempenoPanel },
       { key: 'caja', label: 'Caja', desc: 'Apertura, movimientos y cierre', icon: Wallet, Panel: CajaPanel },
       { key: 'tickets', label: 'Tickets', desc: 'Historial de pedidos y comprobantes', icon: Receipt, Panel: TicketsPanel },
     ],
