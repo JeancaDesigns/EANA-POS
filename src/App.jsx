@@ -31,6 +31,7 @@ import 'leaflet/dist/leaflet.css'
 import { useSyncQueue } from './hooks/useSyncQueue'
 import { useEstacionImpresion } from './hooks/useEstacionImpresion'
 import DevConfig from './pages/dev/DevConfig'
+import HoldingPanel from './pages/grupo/HoldingPanel'
 import { aplicarMarca } from './utils/marca'
 
 // ── SlugGuard ────────────────────────────────────────────────────────────────
@@ -227,6 +228,14 @@ export default function App() {
             <SlugGuard>
               <ProtectedRoute roles={['cocina', 'cajero', 'admin', 'mesero', 'domiciliario']}>
                 <CocinaHome />
+              </ProtectedRoute>
+            </SlugGuard>
+          } />
+
+          <Route path="/:slug/grupo" element={
+            <SlugGuard>
+              <ProtectedRoute roles={['admin']}>
+                <HoldingPanel />
               </ProtectedRoute>
             </SlugGuard>
           } />

@@ -91,6 +91,7 @@ export default function Login() {
     else if (profile.roles.includes('cocina')) navigate(`/${slug}/cocina`)
     else if (profile.roles.includes('cajero')) navigate(`/${slug}/caja`)
     else if (profile.roles.includes('mesero')) navigate(`/${slug}/mesero`)
+    else if (profile.roles.includes('admin') && useAuthStore.getState().grupoId) navigate(`/${slug}/grupo`)
     else if (profile.roles.includes('admin')) navigate(`/${slug}/admin`)
     else if (profile.roles.includes('domiciliario')) navigate(`/${slug}/domiciliario`)
     else if (profile.roles.includes('dev')) navigate(`/${slug}/admin`)

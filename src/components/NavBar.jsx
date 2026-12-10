@@ -1,7 +1,7 @@
 import { useNavigate, useLocation } from 'react-router-dom'
 import { useAuthStore, signOutAndClear } from '../store/authStore'
 import {
-  UtensilsCrossed, Wallet, ChefHat, Bike, Settings, LogOut, Clock, ShoppingCart, ArrowLeftRight, Wrench, ShoppingBag, Package, BarChart3,
+  UtensilsCrossed, Wallet, ChefHat, Bike, Settings, LogOut, Clock, ShoppingCart, ArrowLeftRight, Wrench, ShoppingBag, Package, BarChart3, Building2,
 } from 'lucide-react'
 import { confirmar } from '../utils/dialogo'
 import { useState } from 'react'
@@ -9,6 +9,7 @@ import CambiarRestaurante from './CambiarRestaurante'
 import { useMisRestaurantes } from '../hooks/useMisRestaurantes'
 
 const NAV_ITEMS = {
+  grupo: { path: 'grupo', label: 'Holding', icon: Building2 },
   taller: { path: 'taller', label: 'Taller', icon: Wrench, modulo: 'taller' },
   vender: { path: 'vender', label: 'Vender', icon: ShoppingBag, modulo: 'taller' },
   inventario: { path: 'inventario', label: 'Inventario', icon: Package, modulo: 'taller' },
@@ -23,17 +24,17 @@ const NAV_ITEMS = {
 }
 
 const ROLE_TABS = {
-  admin: ['taller', 'vender', 'inventario', 'resumen', 'mesero', 'caja', 'cocina', 'domiciliario', 'turno', 'compras', 'admin'],
+  admin: ['grupo', 'taller', 'vender', 'inventario', 'resumen', 'mesero', 'caja', 'cocina', 'domiciliario', 'turno', 'compras', 'admin'],
   cajero: ['taller', 'vender', 'mesero', 'caja', 'cocina', 'turno'],
   mesero: ['mesero', 'cocina', 'turno'],
   cocina: ['cocina', 'turno'],
   domiciliario: ['domiciliario', 'turno'],
   // El dev ve lo mismo que un admin en cualquier restaurante (sin marcar turno: no es del personal)
-  dev: ['taller', 'vender', 'inventario', 'resumen', 'mesero', 'caja', 'cocina', 'domiciliario', 'compras', 'admin'],
+  dev: ['grupo', 'taller', 'vender', 'inventario', 'resumen', 'mesero', 'caja', 'cocina', 'domiciliario', 'compras', 'admin'],
 }
 
 export default function NavBar() {
-  const { user, slug, modules, logoUrl } = useAuthStore()
+  const { user, slug, modules, logoUrl, grupoId } = useAuthStore()
   const navigate = useNavigate()
   const location = useLocation()
   const misRestaurantes = useMisRestaurantes()
@@ -45,7 +46,7 @@ export default function NavBar() {
   if (location.pathname.endsWith('/login') || location.pathname.includes('/pedir')) return null
 
   const tabs = [...new Set(user.roles.flatMap(role => ROLE_TABS[role] || []))]
-  const orderedTabs = Object.keys(NAV_ITEMS).filter(t => tabs.includes(t) && modules.includes(NAV_ITEMS[t].modulo || t))
+  const orderedTabs = Object.keys(NAV_ITEMS).filter(t => tabs.includes(t) && (t === 'grupo' ? !!grupoId : modules.includes(NAV_ITEMS[t].modulo || t)))
 
   if (orderedTabs.length < 1) return null
 
