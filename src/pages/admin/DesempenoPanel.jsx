@@ -2,7 +2,8 @@ import { useEffect, useMemo, useState } from 'react'
 import { supabase } from '../../supabaseClient'
 import { useAuthStore } from '../../store/authStore'
 import { clasificar, CLASES, ORDEN, REGLAS } from '../../utils/desempeno'
-import { Flame, Activity, Thermometer, Snowflake, TrendingUp, TrendingDown, Search, ChevronDown } from 'lucide-react'
+import { Flame, Activity, Thermometer, Snowflake, TrendingUp, TrendingDown, Search, ChevronDown, CircleDot, LayoutGrid, List } from 'lucide-react'
+import { MapaMenu, TablaCategorias, PlataPorClase } from './MapaMenu'
 
 // Desempeño del menú: cada producto comparado con lo mejor de su categoría en las últimas semanas.
 const ICONO = { fuego: Flame, constante: Activity, tibio: Thermometer, frio: Snowflake }
@@ -33,6 +34,7 @@ export default function DesempenoPanel() {
   const [filtro, setFiltro] = useState(null)
   const [buscar, setBuscar] = useState('')
   const [ayuda, setAyuda] = useState(false)
+  const [vista, setVista] = useState('mapa')
 
   useEffect(() => {
     if (!rid) return
@@ -88,32 +90,30 @@ export default function DesempenoPanel() {
         })}
       </div>
 
-      <section className="rounded-2xl border border-zinc-200 bg-surface">
-        <button onClick={() => setAyuda(!ayuda)} aria-expanded={ayuda} className="w-full px-4 py-3 flex items-center gap-2 text-sm font-semibold text-zinc-700">
-          <span className="flex-1 text-left">¿Cómo se clasifica?</span>
-          <ChevronDown size={16} className={`transition-transform ${ayuda ? 'rotate-180' : ''}`} />
-        </button>
-        {ayuda && (
-          <div className="px-4 pb-4 text-sm text-zinc-600 flex flex-col gap-2 leading-relaxed">
-            <p>No hay una cifra fija: 5 helados a la semana es poco si el mejor helado vende 30, y es bastante si el mejor vende 8. Por eso cada producto se mide contra el <strong className="text-zinc-900">más vendido de su categoría</strong> (su <em>referente</em>). En categorías de uno o dos productos, el referente es la venta típica del restaurante, para que no salgan en fuego por defecto.</p>
-            <ul className="flex flex-col gap-1">
-              <li><ChipClase clase="fuego" chico /> vende al menos el {REGLAS.fuego.indice * 100}% de su referente, salió <strong>todas</strong> las semanas y vende por lo menos lo típico del restaurante.</li>
-              <li><ChipClase clase="constante" chico /> vende al menos el {REGLAS.constante.indice * 100}% y salió en {REGLAS.constante.regularidad * 100}% o más de las semanas.</li>
-              <li><ChipClase clase="tibio" chico /> se vende, pero no llega a lo anterior.</li>
-              <li><ChipClase clase="frio" chico /> no se vendió, vende menos del {REGLAS.frio.indice * 100}% de su referente, o salió en menos de la mitad de las semanas.</li>
-            </ul>
-            <p>Las semanas en que el local no abrió no cuentan, y un producto nuevo se mide solo desde que existe. La flecha compara la mitad más reciente del periodo con la anterior (sube o baja 30% o más).</p>
-          </div>
-        )}
-      </section>
+      {datos && <PlataPorClase filas={filas} />}
 
-      <label className="relative">
+      <div className="flex flex-wrap gap-2 items-center">
+        <div className="flex gap-1 p-1 rounded-xl bg-zinc-200/70">
+          {[['mapa', 'Mapa', CircleDot], ['tabla', 'Por categoría', LayoutGrid], ['lista', 'Lista', List]].map(([v, t, Icon]) => (
+            <button key={v} onClick={() => setVista(v)} aria-pressed={vista === v}
+              className={`h-9 px-3 rounded-lg text-sm flex items-center gap-1.5 ${vista === v ? 'bg-surface font-bold text-zinc-900 shadow-sm' : 'text-zinc-600'}`}>
+              <Icon size={15} aria-hidden="true" />{t}
+            </button>
+          ))}
+        </div>
+        <div className="flex-1 min-w-[200px]">
+      <label className="relative block">
         <Search size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-zinc-400" aria-hidden="true" />
         <input value={buscar} onChange={e => setBuscar(e.target.value)} placeholder="Buscar producto"
           className="w-full h-11 pl-9 pr-3 rounded-xl border border-zinc-200 bg-surface text-sm text-zinc-900 placeholder:text-zinc-400" />
       </label>
+        </div>
+      </div>
 
-      {categorias.map(cat => (
+      {vista === 'mapa' && datos && visibles.length > 0 && <MapaMenu filas={visibles} />}
+      {vista === 'tabla' && datos && visibles.length > 0 && <TablaCategorias filas={visibles} />}
+
+      {vista === 'lista' && categorias.map(cat => (
         <section key={cat} className="rounded-2xl border border-zinc-200 bg-surface">
           <h3 className="px-4 pt-3 pb-1 text-sm font-bold text-zinc-900">{cat}</h3>
           <ul className="divide-y divide-zinc-100">
@@ -147,6 +147,25 @@ export default function DesempenoPanel() {
         </section>
       ))}
       {datos && !visibles.length && <p className="text-sm text-zinc-500">No hay productos con ese filtro.</p>}
+
+      <section className="rounded-2xl border border-zinc-200 bg-surface">
+        <button onClick={() => setAyuda(!ayuda)} aria-expanded={ayuda} className="w-full px-4 py-3 flex items-center gap-2 text-sm font-semibold text-zinc-700">
+          <span className="flex-1 text-left">¿Cómo se clasifica?</span>
+          <ChevronDown size={16} className={`transition-transform ${ayuda ? 'rotate-180' : ''}`} />
+        </button>
+        {ayuda && (
+          <div className="px-4 pb-4 text-sm text-zinc-600 flex flex-col gap-2 leading-relaxed">
+            <p>No hay una cifra fija: 5 helados a la semana es poco si el mejor helado vende 30, y es bastante si el mejor vende 8. Por eso cada producto se mide contra el <strong className="text-zinc-900">más vendido de su categoría</strong> (su <em>referente</em>). En categorías de uno o dos productos, el referente es la venta típica del restaurante, para que no salgan en fuego por defecto.</p>
+            <ul className="flex flex-col gap-1">
+              <li><ChipClase clase="fuego" chico /> vende al menos el {REGLAS.fuego.indice * 100}% de su referente, salió <strong>todas</strong> las semanas y vende por lo menos lo típico del restaurante.</li>
+              <li><ChipClase clase="constante" chico /> vende al menos el {REGLAS.constante.indice * 100}% y salió en {REGLAS.constante.regularidad * 100}% o más de las semanas.</li>
+              <li><ChipClase clase="tibio" chico /> se vende, pero no llega a lo anterior.</li>
+              <li><ChipClase clase="frio" chico /> no se vendió, vende menos del {REGLAS.frio.indice * 100}% de su referente, o salió en menos de la mitad de las semanas.</li>
+            </ul>
+            <p>Las semanas en que el local no abrió no cuentan, y un producto nuevo se mide solo desde que existe. La flecha compara la mitad más reciente del periodo con la anterior (sube o baja 30% o más).</p>
+          </div>
+        )}
+      </section>
     </div>
   )
 }

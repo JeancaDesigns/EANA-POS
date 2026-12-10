@@ -36,10 +36,13 @@ export function clasificar(datos, ahora = new Date()) {
   const fin = datos?.hasta ? new Date(datos.hasta) : ahora
   // Semanas en que el local abrió (con al menos un cobro): las cerradas no cuentan contra nadie
   const abiertas = new Set((datos?.dias_abiertos || []).filter(d => Number(d.dias) > 0).map(d => Number(d.semana)))
-  const ventas = new Map()
+  const ventas = new Map(), plata = new Map()
   for (const v of datos?.ventas || []) {
-    if (!ventas.has(v.id)) ventas.set(v.id, Array(n).fill(0))
-    if (v.semana >= 0 && v.semana < n) ventas.get(v.id)[v.semana] += Number(v.unidades)
+    if (!ventas.has(v.id)) { ventas.set(v.id, Array(n).fill(0)); plata.set(v.id, Array(n).fill(0)) }
+    if (v.semana >= 0 && v.semana < n) {
+      ventas.get(v.id)[v.semana] += Number(v.unidades)
+      plata.get(v.id)[v.semana] += Number(v.total)
+    }
   }
 
   const filas = (datos?.productos || []).map(p => {
@@ -49,9 +52,10 @@ export function clasificar(datos, ahora = new Date()) {
     const cuentan = [...Array(n).keys()].filter(s => s < edad && (abiertas.size === 0 || abiertas.has(s)))
     const semanas = Math.max(1, cuentan.length)
     const unidades = cuentan.reduce((t, s) => t + u[s], 0)
+    const ingresos = cuentan.reduce((t, s) => t + (plata.get(p.id)?.[s] || 0), 0)
     const conVenta = cuentan.filter(s => u[s] > 0).length
     return {
-      ...p, porSemana: u, cuentan, unidades,
+      ...p, porSemana: u, cuentan, unidades, ingresos,
       tasa: unidades / semanas,
       regularidad: cuentan.length ? conVenta / cuentan.length : 0,
       nuevo: cuentan.length < 2,
@@ -71,7 +75,8 @@ export function clasificar(datos, ahora = new Date()) {
     f.tipico = base
     f.indice = f.referente > 0 ? f.tasa / f.referente : 0
     f.clase = claseDe(f)
-    f.tendencia = tendenciaDe(f)
+    f.cambio = cambioDe(f)
+    f.tendencia = f.cambio == null ? null : f.cambio >= REGLAS.tendencia ? 'sube' : f.cambio <= -REGLAS.tendencia ? 'baja' : null
   }
   return filas
 }
@@ -84,15 +89,14 @@ function claseDe(f) {
   return 'tibio'
 }
 
-// Compara la mitad reciente con la anterior (solo con suficientes semanas y ventas para que signifique algo)
-function tendenciaDe(f) {
+// Cambio (fracción) de la mitad reciente frente a la anterior; null sin semanas o ventas suficientes
+function cambioDe(f) {
   const s = f.cuentan
   if (s.length < 2 || f.unidades < 4) return null
   const mitad = Math.floor(s.length / 2)
   const recientes = s.slice(0, mitad), anteriores = s.slice(mitad, mitad * 2)
   const a = recientes.reduce((t, i) => t + f.porSemana[i], 0) / recientes.length
   const b = anteriores.reduce((t, i) => t + f.porSemana[i], 0) / anteriores.length
-  if (b === 0) return a > 0 ? 'sube' : null
-  const cambio = (a - b) / b
-  return cambio >= REGLAS.tendencia ? 'sube' : cambio <= -REGLAS.tendencia ? 'baja' : null
+  if (b === 0) return a > 0 ? 1 : null
+  return (a - b) / b
 }
