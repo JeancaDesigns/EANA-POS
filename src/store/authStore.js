@@ -57,7 +57,7 @@ export const useAuthStore = create((set) => ({
   loading: true,
 
   setUser: (user) => set({ user }),
-  clearUser: () => set({ user: null, slug: null, modules: [], theme: 'purple', logoUrl: null, restaurantName: '', contactoTicket: null }),
+  clearUser: () => set({ user: null, slug: null, modules: [], theme: 'purple', logoUrl: null, restaurantName: '', contactoTicket: null, grupoId: null }),
   setSlug: (slug) => set({ slug }),
 
   init: async () => {
@@ -87,11 +87,12 @@ export const useAuthStore = create((set) => ({
       let restaurantName = ''
       let contactoTicket = null
       let restaurantActive = true
+      let grupoId = null
 
       if (userData?.restaurant_id) {
         const { data: restaurant, error: restaurantError } = await supabase
           .from('restaurants')
-          .select('slug, name, modules, theme, logo_url, logo_ticket_url, ticket_solo_logo, active, whatsapp, instagram, ticket_message, garantia_dias')
+          .select('slug, name, modules, theme, logo_url, logo_ticket_url, ticket_solo_logo, active, whatsapp, instagram, ticket_message, garantia_dias, grupo_id')
           .eq('id', userData.restaurant_id)
           .maybeSingle()
         // Se cayó la conexión entre las dos consultas: usar lo guardado
@@ -116,6 +117,7 @@ export const useAuthStore = create((set) => ({
           garantiaDias: restaurant?.garantia_dias ?? 30,
         }
         restaurantActive = restaurant?.active !== false
+        grupoId = restaurant?.grupo_id || null
       }
 
       // Usuario o restaurante desactivado: cortar la sesión aunque el token siga vigente
@@ -126,11 +128,11 @@ export const useAuthStore = create((set) => ({
         return
       }
 
-      const estado = { user: userData, slug, modules, theme, logoUrl, restaurantName, contactoTicket }
+      const estado = { user: userData, slug, modules, theme, logoUrl, restaurantName, contactoTicket, grupoId }
       guardarSesion(session.user.id, estado)
       set({ ...estado, loading: false })
     } else {
-      set({ user: null, slug: null, modules: [], theme: 'purple', logoUrl: null, restaurantName: '', contactoTicket: null, loading: false })
+      set({ user: null, slug: null, modules: [], theme: 'purple', logoUrl: null, restaurantName: '', contactoTicket: null, grupoId: null, loading: false })
     }
   }
 }))

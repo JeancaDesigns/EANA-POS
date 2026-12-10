@@ -31,6 +31,8 @@ import 'leaflet/dist/leaflet.css'
 import { useSyncQueue } from './hooks/useSyncQueue'
 import { useEstacionImpresion } from './hooks/useEstacionImpresion'
 import DevConfig from './pages/dev/DevConfig'
+import HoldingPanel from './pages/grupo/HoldingPanel'
+import { aplicarMarca } from './utils/marca'
 
 // ── SlugGuard ────────────────────────────────────────────────────────────────
 function SlugGuard({ children }) {
@@ -46,10 +48,16 @@ function SlugGuard({ children }) {
       // Sin conexión no se puede saber: se deja pasar (antes mostraba "no encontrado" y
       // bloqueaba el POS sin internet). Solo un enlace que de verdad no existe se rechaza.
       setValid(error ? true : !!data)
+      // Sin conexión: el color guardado de la última vez
+      let tema = data?.theme
+      try { if (data) localStorage.setItem(`marca.${slug}`, tema || ''); else tema = localStorage.getItem(`marca.${slug}`) } catch { /* sin almacenamiento */ }
+      aplicarMarca(tema)
     }
     validate()
     return () => { vivo = false }
   }, [slug])
+  // Al salir del restaurante (inicio, /dev) vuelve el morado de EANA
+  useEffect(() => () => aplicarMarca(null), [])
 
   if (valid === null) return <div className="min-h-screen bg-canvas" />
 
@@ -220,6 +228,14 @@ export default function App() {
             <SlugGuard>
               <ProtectedRoute roles={['cocina', 'cajero', 'admin', 'mesero', 'domiciliario']}>
                 <CocinaHome />
+              </ProtectedRoute>
+            </SlugGuard>
+          } />
+
+          <Route path="/:slug/grupo" element={
+            <SlugGuard>
+              <ProtectedRoute roles={['admin']}>
+                <HoldingPanel />
               </ProtectedRoute>
             </SlugGuard>
           } />
