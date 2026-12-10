@@ -2,8 +2,8 @@ import { useEffect, useMemo, useState } from 'react'
 import { supabase } from '../../supabaseClient'
 import { useAuthStore } from '../../store/authStore'
 import { clasificar, CLASES, ORDEN, REGLAS } from '../../utils/desempeno'
-import { Flame, Activity, Thermometer, Snowflake, TrendingUp, TrendingDown, Search, ChevronDown, CircleDot, LayoutGrid, List } from 'lucide-react'
-import { MapaMenu, TablaCategorias, PlataPorClase } from './MapaMenu'
+import { Flame, Activity, Thermometer, Snowflake, TrendingUp, TrendingDown, Search, ChevronDown } from 'lucide-react'
+import { PlataPorClase } from './PlataPorClase'
 
 // Desempeño del menú: cada producto comparado con lo mejor de su categoría en las últimas semanas.
 const ICONO = { fuego: Flame, constante: Activity, tibio: Thermometer, frio: Snowflake }
@@ -34,7 +34,6 @@ export default function DesempenoPanel() {
   const [filtro, setFiltro] = useState(null)
   const [buscar, setBuscar] = useState('')
   const [ayuda, setAyuda] = useState(false)
-  const [vista, setVista] = useState('mapa')
 
   useEffect(() => {
     if (!rid) return
@@ -92,28 +91,13 @@ export default function DesempenoPanel() {
 
       {datos && <PlataPorClase filas={filas} />}
 
-      <div className="flex flex-wrap gap-2 items-center">
-        <div className="flex gap-1 p-1 rounded-xl bg-zinc-200/70">
-          {[['mapa', 'Mapa', CircleDot], ['tabla', 'Por categoría', LayoutGrid], ['lista', 'Lista', List]].map(([v, t, Icon]) => (
-            <button key={v} onClick={() => setVista(v)} aria-pressed={vista === v}
-              className={`h-9 px-3 rounded-lg text-sm flex items-center gap-1.5 ${vista === v ? 'bg-surface font-bold text-zinc-900 shadow-sm' : 'text-zinc-600'}`}>
-              <Icon size={15} aria-hidden="true" />{t}
-            </button>
-          ))}
-        </div>
-        <div className="flex-1 min-w-[200px]">
       <label className="relative block">
         <Search size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-zinc-400" aria-hidden="true" />
         <input value={buscar} onChange={e => setBuscar(e.target.value)} placeholder="Buscar producto"
           className="w-full h-11 pl-9 pr-3 rounded-xl border border-zinc-200 bg-surface text-sm text-zinc-900 placeholder:text-zinc-400" />
       </label>
-        </div>
-      </div>
 
-      {vista === 'mapa' && datos && visibles.length > 0 && <MapaMenu filas={visibles} />}
-      {vista === 'tabla' && datos && visibles.length > 0 && <TablaCategorias filas={visibles} />}
-
-      {vista === 'lista' && categorias.map(cat => (
+      {categorias.map(cat => (
         <section key={cat} className="rounded-2xl border border-zinc-200 bg-surface">
           <h3 className="px-4 pt-3 pb-1 text-sm font-bold text-zinc-900">{cat}</h3>
           <ul className="divide-y divide-zinc-100">
