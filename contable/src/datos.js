@@ -156,6 +156,12 @@ export const moverDeuda = async (id, tipo, monto, nota) =>
   ok(await supabase.rpc('contable_deuda_mover', { p_deudor: id, p_tipo: tipo, p_monto: monto, p_nota: nota }))
 export const anularMovimiento = async id => ok(await supabase.rpc('contable_deuda_anular', { p_movimiento: id }))
 export const borrarDeudor = async id => ok(await supabase.rpc('contable_deudor_borrar', { p_deudor: id }))
+// Deudores repetidos: pares marcados como personas distintas, juntar (todo pasa a destino) y separar
+export const deudoresDistintos = async () => new Set((ok(await supabase.rpc('contable_deudores_distintos_lista', { p_restaurante: rid() })) || [])
+  .map(x => `${x.a}|${x.b}`))
+export const juntarDeudores = async (destino, otros, nombre) =>
+  ok(await supabase.rpc('contable_deudores_juntar', { p_destino: destino, p_otros: otros, p_nombre: nombre }))
+export const separarDeudores = async ids => ok(await supabase.rpc('contable_deudores_separar', { p_deudores: ids }))
 export const hojaDeudas = lista => ({
   nombre: 'Deudas',
   columnas: [{ titulo: 'Nombre', ancho: 26 }, { titulo: 'Teléfono', ancho: 14 }, { titulo: 'Debe', tipo: 'dinero', ancho: 14 },

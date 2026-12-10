@@ -664,3 +664,18 @@ a.btn { text-decoration: none; display: inline-flex; align-items: center; gap: 8
 .leido-pdf details summary { cursor: pointer; font-size: 13px; color: var(--laton); font-weight: 600; }
 .leido-pdf pre { margin: 8px 0 0; max-height: 220px; overflow: auto; font: 12px/1.5 ui-monospace, SFMono-Regular, Menlo, monospace; white-space: pre-wrap; color: var(--tinta-2); }
 .mensaje.aviso { color: var(--aviso); background: var(--aviso-fondo); }
+
+/* Deudores repetidos */
+.repetidos { list-style: none; margin: 14px 0; padding: 0; border: 1px solid var(--linea); border-radius: var(--r-2); }
+.repetidos li { display: grid; grid-template-columns: auto 1fr auto; grid-template-areas: "marca dato saldo" "marca queda queda"; gap: 4px 12px; align-items: center; padding: 12px 14px; }
+.repetidos li + li { border-top: 1px solid var(--linea); }
+.repetidos li.fuera { opacity: .5; }
+.rep-marca { grid-area: marca; display: flex; }
+.rep-marca input, .rep-queda input { width: 18px; height: 18px; accent-color: var(--marca); }
+.rep-dato { grid-area: dato; min-width: 0; }
+.rep-dato small { display: block; color: var(--tenue); font-size: 12px; }
+.rep-saldo { grid-area: saldo; font-weight: 600; font-variant-numeric: tabular-nums; }
+.rep-queda { grid-area: queda; display: flex; align-items: center; gap: 6px; font-size: 13px; color: var(--tenue); cursor: pointer; }
+@media (min-width: 640px) {
+  .repetidos li { grid-template-columns: auto 1fr auto auto; grid-template-areas: "marca dato saldo queda"; }
+}
