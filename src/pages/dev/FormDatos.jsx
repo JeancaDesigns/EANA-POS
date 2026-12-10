@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import { logoTermico } from '../../utils/logoTermico'
+import { esColor, tonosMarca } from '../../utils/marca'
 
 export const campoClase = 'w-full h-12 rounded-xl px-3.5 bg-surface border border-zinc-300 text-[15px] text-zinc-900 outline-none focus:border-[var(--brand)] focus:ring-4 focus:ring-[var(--brand-soft)] placeholder:text-zinc-400'
 
@@ -25,6 +26,7 @@ export default function FormDatos({ datos, onDatos, logoActual, archivo, onArchi
       <Campo etiqueta="Nombre del restaurante">
         <input value={datos.name} onChange={set('name')} className={campoClase} />
       </Campo>
+      <ColorMarca valor={datos.theme} onCambio={v => onDatos({ ...datos, theme: v })} />
 
       <Titulo>Horario y domicilio</Titulo>
       <div className="grid grid-cols-2 gap-2">
@@ -138,5 +140,27 @@ function SelectorLogo({ logoActual, archivo, onArchivo, logoTicketActual, archiv
         </label>
       )}
     </div>
+  )
+}
+
+// Color de marca: de él salen los botones, la selección y un fondo teñido. Vacío = morado de EANA.
+function ColorMarca({ valor, onCambio }) {
+  const t = tonosMarca(valor)
+  const v = esColor(valor) ? valor : '#6D5DF0'
+  return (
+    <Campo etiqueta="Color de marca (vacío = morado de EANA)">
+      <div className="flex flex-wrap items-center gap-2">
+        <input type="color" value={v} onChange={e => onCambio(e.target.value.toUpperCase())} aria-label="Elegir color" className="h-10 w-12 rounded-lg border border-zinc-200 bg-surface p-1" />
+        <input value={valor || ''} onChange={e => onCambio(e.target.value.trim())} placeholder="#ED0028" maxLength={7} className={`${campoClase} font-mono w-32`} />
+        {valor && <button type="button" onClick={() => onCambio('')} className="text-xs text-zinc-500 underline">Quitar</button>}
+        {t && (
+          <span className="flex items-center gap-2 rounded-xl px-2 py-1.5 border border-zinc-200" style={{ background: t['--surface'] }}>
+            <span className="h-7 px-3 rounded-lg text-white text-xs font-bold flex items-center" style={{ background: t['--brand'] }}>Botón</span>
+            <span className="text-xs font-semibold" style={{ color: t['--brand-text'] }}>Texto</span>
+          </span>
+        )}
+      </div>
+      {t && t['--brand'] !== v.toUpperCase() && <p className="text-[11px] text-zinc-500 mt-1">Para que se lea bien, los botones usan {t['--brand']} (mismo tono, ajustado).</p>}
+    </Campo>
   )
 }

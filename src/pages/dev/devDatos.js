@@ -2,6 +2,7 @@
 import { supabase } from '../../supabaseClient'
 import { inicioJornada } from '../../utils/jornada'
 import { ACTIVE_ORDER_STATUSES } from '../../utils/mesas'
+import { esColor } from '../../utils/marca'
 
 export const money = n => `$${Math.round(Number(n || 0)).toLocaleString('es-CO')}`
 
@@ -95,6 +96,7 @@ export function datosDesde(r) {
     ticket_solo_logo: !!r.ticket_solo_logo,
     reporte_correo: r.reporte_correo || '',
     garantia_dias: String(r.garantia_dias ?? 30),
+    theme: esColor(r.theme) ? r.theme.toUpperCase() : '',
   }
 }
 
@@ -114,5 +116,6 @@ export function datosAGuardar(d) {
     ticket_solo_logo: !!d.ticket_solo_logo,
     reporte_correo: (d.reporte_correo || '').trim() || null,
     garantia_dias: Math.min(3650, Math.max(0, parseInt(d.garantia_dias) || 0)),
+    theme: esColor(d.theme) ? d.theme.trim().toUpperCase() : 'purple',
   }
 }
