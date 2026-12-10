@@ -1,11 +1,12 @@
-import { useState } from 'react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
 import { useCarga } from '../useCarga.js'
-import { deudores, historialDeuda, guardarDeudor, moverDeuda, anularMovimiento, borrarDeudor, hojaDeudas, nombreArchivo, restauranteActivo } from '../datos.js'
+import { deudores, historialDeuda, guardarDeudor, moverDeuda, anularMovimiento, borrarDeudor, deudoresDistintos, juntarDeudores, separarDeudores, hojaDeudas, nombreArchivo, restauranteActivo } from '../datos.js'
 import { num, dinero, aNumero, mensajeError, momento, fechaCO, fechaCorta, hoyCO } from '../util.js'
 import { descargarExcel } from '../xlsx.js'
 import Icono from '../iconos.jsx'
 import { Cabecera, Estado, Dinero, BotonExcel, Vacio, Dialogo, Confirmar, Campo, CampoDinero } from '../ui.jsx'
 import { useAviso } from '../avisos.js'
+import { gruposParecidos } from '../nombres.js'
 
 // Deudas (fiados) del restaurante: son las mismas del POS. Lo que se haga aquí se ve en la caja y al revés.
 const sinTildes = s => String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase()
@@ -23,7 +24,11 @@ export default function Deudas() {
   const [busca, setBusca] = useState('')
   const [viendo, setViendo] = useState(null)
   const [nuevo, setNuevo] = useState(false)
+  const [revisando, setRevisando] = useState(false)
+  // Pares que ya dijeron que son personas distintas (si falla, se pregunta por todos)
+  const distintos = useCarga(() => deudoresDistintos().catch(() => new Set()), [])
   const lista = carga.datos
+  const grupos = useMemo(() => (lista && distintos.datos ? gruposParecidos(lista, distintos.datos) : []), [lista, distintos.datos])
 
   const q = sinTildes(busca.trim())
   const visibles = (lista || []).filter(d =>
@@ -33,7 +38,8 @@ export default function Deudas() {
   const total = conSaldo.reduce((s, d) => s + num(d.saldo), 0)
   const viejas = conSaldo.filter(d => dias(d.ultimo_abono || d.creado) > 30)
   const mayor = conSaldo[0]
-  const recargar = () => carga.recargar()
+  const recargar = () => { carga.recargar(); distintos.recargar() }
+  const cerrarRevision = useCallback(() => setRevisando(false), [])
 
   return (
     <>
@@ -50,6 +56,14 @@ export default function Deudas() {
             <article className="indicador"><span className="ind-etiqueta">Sin abonar en 30 días</span><span className="ind-valor">{viejas.length}</span><span className="ind-nota">{viejas.length ? dinero(viejas.reduce((s, d) => s + num(d.saldo), 0)) : 'Todo al día'}</span></article>
             <article className="indicador"><span className="ind-etiqueta">Abonado en total</span><Dinero v={(lista || []).reduce((s, d) => s + num(d.abonado_total), 0)} className="ind-valor" /><span className="ind-nota">de {dinero((lista || []).reduce((s, d) => s + num(d.fiado_total), 0))} fiado</span></article>
           </section>
+
+          {grupos.length > 0 && (
+            <button className="franja-aviso" onClick={() => setRevisando(true)}>
+              <Icono n="alerta" tam={18} />
+              <span><b>{grupos.length === 1 ? '1 posible cliente repetido' : `${grupos.length} posibles clientes repetidos`}</b>: {grupos.slice(0, 3).map(g => g.deudores.map(d => d.nombre).join(' / ')).join(' · ')}{grupos.length > 3 ? '…' : ''}. Revíselos para juntarlos o dejarlos separados.</span>
+              <Icono n="der" tam={16} />
+            </button>
+          )}
 
           {lista.length === 0
             ? <Vacio icono="deudas" titulo="Nadie le debe al restaurante" texto="Los fiados de la caja del POS aparecen aquí solos. También puede agregar una deuda a mano." accion={<button className="btn primario" onClick={() => setNuevo(true)}><Icono n="mas" tam={18} />Nueva deuda</button>} />
@@ -89,6 +103,7 @@ export default function Deudas() {
         </div>}
       </Estado>
 
+      {revisando && <Repetidos grupos={grupos} onCambio={recargar} onCerrar={cerrarRevision} />}
       {nuevo && <FormDeudor onCerrar={cambio => { setNuevo(false); if (cambio) recargar() }} />}
       {viendo && <Deudor d={viendo} onCerrar={cambio => { setViendo(null); if (cambio) recargar() }} onCambio={recargar} />}
     </>
@@ -240,5 +255,95 @@ function Deudor({ d, onCerrar, onCambio }) {
           try { await borrarDeudor(d.id); avisar('Deudor borrado'); onCerrar(true) } catch (e) { avisar(mensajeError(e), 'error'); setBorrando(false) }
         }} />}
     </>
+  )
+}
+
+// Posibles clientes repetidos: uno por uno, juntarlos (todo el historial pasa a uno) o dejarlos separados.
+const claveGrupo = g => g.deudores.map(d => d.id).sort().join(',')
+function Repetidos({ grupos, onCambio, onCerrar }) {
+  const [hechos, setHechos] = useState(() => new Set()) // resueltos o dejados para después (mientras recarga)
+  const pendientes = grupos.filter(g => !hechos.has(claveGrupo(g)))
+  const g = pendientes[0]
+  useEffect(() => { if (!g) onCerrar() }, [g, onCerrar])
+  if (!g) return null
+  const listo = cambio => { setHechos(h => new Set(h).add(claveGrupo(g))); if (cambio) onCambio() }
+  return <Grupo key={claveGrupo(g)} g={g} numero={grupos.length - pendientes.length + 1} de={grupos.length} onListo={listo} onCerrar={onCerrar} />
+}
+
+function Grupo({ g, numero, de, onListo, onCerrar }) {
+  const avisar = useAviso()
+  const [marcados, setMarcados] = useState(() => new Set(g.deudores.map(d => d.id)))
+  const [queda, setQueda] = useState(g.deudores[0].id)
+  const [nombre, setNombre] = useState(g.deudores[0].nombre)
+  const [guardando, setGuardando] = useState(false)
+  const [error, setError] = useState('')
+  const [confirmando, setConfirmando] = useState(false)
+
+  const elegidos = g.deudores.filter(d => marcados.has(d.id))
+  const total = elegidos.reduce((s, d) => s + num(d.saldo), 0)
+  const destino = marcados.has(queda) ? queda : elegidos[0]?.id
+  function marcar(id) {
+    const n = new Set(marcados); n.has(id) ? n.delete(id) : n.add(id)
+    setMarcados(n)
+    // Si quita el que iba a quedar, queda el siguiente marcado (con su nombre)
+    if (id === destino && !n.has(id)) {
+      const otro = g.deudores.find(d => n.has(d.id))
+      if (otro) { setQueda(otro.id); setNombre(otro.nombre) }
+    }
+  }
+  function elegirQueda(d) {
+    setQueda(d.id); setNombre(d.nombre)
+    if (!marcados.has(d.id)) setMarcados(new Set(marcados).add(d.id))
+  }
+
+  async function juntar() {
+    setConfirmando(false)
+    if (elegidos.length < 2) return setError('Marque al menos dos nombres para juntar.')
+    if (nombre.trim().length < 2) return setError('Escriba el nombre con el que queda.')
+    setGuardando(true); setError('')
+    try {
+      const otros = elegidos.filter(d => d.id !== destino).map(d => d.id)
+      const saldo = await juntarDeudores(destino, otros, nombre.trim())
+      // Los que desmarcó son otra persona: no volver a preguntar por ellos junto a este
+      for (const d of g.deudores.filter(d => !marcados.has(d.id))) await separarDeudores([destino, d.id]).catch(() => {})
+      avisar(`Juntados en «${nombre.trim()}» · debe ${dinero(saldo)}`)
+      onListo(true)
+    } catch (e) { setError(mensajeError(e)); setGuardando(false) }
+  }
+  async function separar() {
+    setGuardando(true); setError('')
+    try { await separarDeudores(g.deudores.map(d => d.id)); avisar('Listo: quedan separados'); onListo(true) } catch (e) { setError(mensajeError(e)); setGuardando(false) }
+  }
+
+  return (
+    <Dialogo titulo="¿Es la misma persona?" subtitulo={`${de > 1 ? `${numero} de ${de} · ` : ''}${g.motivos.join(', ')}`} onCerrar={onCerrar} ancho="grande"
+      pie={<>
+        {de > 1 && <button type="button" className="btn-texto" onClick={() => onListo(false)} disabled={guardando}>Después</button>}
+        <span className="espacio" />
+        <button type="button" className="btn" onClick={separar} disabled={guardando}>Son distintas</button>
+        <button type="button" className="btn primario" onClick={() => setConfirmando(true)} disabled={guardando || elegidos.length < 2}>{guardando ? 'Guardando…' : elegidos.length < g.deudores.length ? `Juntar ${elegidos.length}` : 'Juntar'}</button>
+      </>}>
+      <p className="tenue chico">Estos nombres se parecen. Si son el mismo cliente, júntelos: todos los fiados y abonos pasan a un solo nombre y las deudas se suman. Si alguno es otra persona, desmárquelo.</p>
+      <ul className="repetidos">
+        {g.deudores.map(d => (
+          <li key={d.id} className={marcados.has(d.id) ? '' : 'fuera'}>
+            <label className="rep-marca"><input type="checkbox" checked={marcados.has(d.id)} onChange={() => marcar(d.id)} aria-label={`Incluir a ${d.nombre}`} /></label>
+            <span className="rep-dato"><b>{d.nombre}</b><small>{[d.telefono, `${d.movimientos} ${Number(d.movimientos) === 1 ? 'movimiento' : 'movimientos'}`, `último: ${hace(d.ultimo).toLowerCase()}`].filter(Boolean).join(' · ')}</small></span>
+            <span className="rep-saldo">{num(d.saldo) > 0 ? <Dinero v={d.saldo} /> : <span className="tenue">Saldado</span>}</span>
+            <label className="rep-queda"><input type="radio" name="queda" checked={destino === d.id} onChange={() => elegirQueda(d)} />Queda este</label>
+          </li>
+        ))}
+      </ul>
+      {elegidos.length >= 2 && (
+        <div className="fila-campos">
+          <Campo etiqueta="Queda con el nombre"><input value={nombre} onChange={e => setNombre(e.target.value)} maxLength={80} /></Campo>
+          <Campo etiqueta="Debe en total"><input value={dinero(total)} readOnly tabIndex={-1} /></Campo>
+        </div>
+      )}
+      {error && <p className="mensaje error"><Icono n="alerta" tam={18} />{error}</p>}
+      {confirmando && <Confirmar titulo="Juntar deudas" accion="Juntar" peligro={false}
+        texto={`${elegidos.map(d => d.nombre).join(', ')} quedarán como «${nombre.trim()}», debiendo ${dinero(total)}. Todo el historial se conserva. Esto no se puede deshacer.`}
+        onNo={() => setConfirmando(false)} onSi={juntar} />}
+    </Dialogo>
   )
 }
