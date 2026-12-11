@@ -10,7 +10,7 @@ import LogoNegocio from './LogoNegocio'
 const ROLES = { admin: 'Administración', cajero: 'Caja', mesero: 'Mesero', cocina: 'Cocina', domiciliario: 'Domicilios', dev: 'Soporte' }
 const textoRoles = r => (r || []).map(x => ROLES[x] || x).join(' · ')
 
-// Tarjetas que se deslizan, una al centro. La del centro queda completa y las de los lados más chicas (--k).
+// Tarjetas que se deslizan, una al centro. La del centro queda completa (.on) y las de los lados más chicas.
 // En PC: flechas y teclado (← →). Empieza en la última que se usó.
 function Carrusel({ items, inicial = 0, children }) {
   const ref = useRef(null)
@@ -18,24 +18,33 @@ function Carrusel({ items, inicial = 0, children }) {
   const [caben, setCaben] = useState(false)
   const pocas = items.length <= 1 || caben
 
+  // ¿Caben todas a la vez? (PC con pocos negocios): se centran juntas, sin achicar las de los lados.
+  // Solo se mide al cambiar el tamaño, nunca mientras se desliza.
   const medir = useCallback(() => {
     const el = ref.current
     if (!el) return
-    const hijos = [...el.children]
-    // ¿Caben todas a la vez? (PC con pocos negocios): se centran juntas, sin achicar las de los lados
+    const hijos = el.children
     const ancho = hijos[0]?.offsetWidth || 0
-    const todas = hijos.length * ancho + (hijos.length - 1) * 16 + 32 <= el.clientWidth
-    setCaben(todas)
-    if (todas) { hijos.forEach(c => c.style.setProperty('--k', '1')); return }
-    const centro = el.scrollLeft + el.clientWidth / 2
-    let mejor = 0, dist = Infinity
-    hijos.forEach((c, i) => {
-      const d = Math.abs(c.offsetLeft + c.offsetWidth / 2 - centro)
-      c.style.setProperty('--k', String(Math.max(0, 1 - d / (c.offsetWidth * 1.1))))
-      if (d < dist) { dist = d; mejor = i }
-    })
-    setActual(mejor)
+    setCaben(hijos.length * ancho + (hijos.length - 1) * 16 + 32 <= el.clientWidth)
   }, [])
+
+  // La tarjeta del centro (clase "on") la avisa el navegador con IntersectionObserver: no hay trabajo en cada
+  // movimiento del dedo, y el cambio de tamaño es una transición de transform/opacity (va por la tarjeta gráfica).
+  useEffect(() => {
+    const el = ref.current
+    if (!el) return
+    const hijos = [...el.children]
+    if (pocas) { hijos.forEach(c => c.classList.add('on')); return }
+    const io = new IntersectionObserver(entradas => {
+      const e = entradas.find(x => x.isIntersecting)
+      if (!e) return
+      const i = hijos.indexOf(e.target)
+      hijos.forEach((c, k) => c.classList.toggle('on', k === i))
+      setActual(i)
+    }, { root: el, rootMargin: '0px -49% 0px -49%', threshold: 0 })
+    hijos.forEach(c => io.observe(c))
+    return () => io.disconnect()
+  }, [pocas, items.length])
 
   const ir = useCallback((i, suave = true) => {
     const el = ref.current
@@ -65,7 +74,7 @@ function Carrusel({ items, inicial = 0, children }) {
     <div className="flex flex-col gap-2 w-full">
       <div className="relative w-full">
         {!pocas && <button aria-label="Anterior" onClick={() => ir(actual - 1)} disabled={actual === 0} className={`${flecha} left-2 xl:left-[calc(50%-480px)]`}><ChevronLeft size={20} /></button>}
-        <div ref={ref} onScroll={medir} className={`carrusel ${pocas ? 'pocas' : ''}`}>
+        <div ref={ref} className={`carrusel ${pocas ? 'pocas' : ''}`}>
           {children}
         </div>
         {!pocas && <button aria-label="Siguiente" onClick={() => ir(actual + 1)} disabled={actual === items.length - 1} className={`${flecha} right-2 xl:right-[calc(50%-480px)]`}><ChevronRight size={20} /></button>}
