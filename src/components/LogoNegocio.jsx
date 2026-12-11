@@ -5,7 +5,7 @@ import { iniciales } from '../utils/marca'
 //   'propio'  el logo trae su fondo: se recorta redondeado, sin placa
 //   '#rrggbb' placa de ese color · vacío: placa blanca (como antes)
 // La línea fina de adentro marca el borde cuando el fondo se parece al del POS. Sin logo: las iniciales.
-export default function LogoNegocio({ url, fondo, nombre, size = 44, color = 'var(--brand-text)', className = '', style }) {
+export default function LogoNegocio({ url, fondo, nombre, size = 44, color = 'var(--brand-text)', className = '', style, ...resto }) {
   const [roto, setRoto] = useState(false)
   const propio = fondo === 'propio'
   const caja = {
@@ -16,13 +16,13 @@ export default function LogoNegocio({ url, fondo, nombre, size = 44, color = 'va
   }
   if (!url || roto) {
     return (
-      <span className={className} style={{ ...caja, background: '#fff' }} aria-hidden="true">
+      <span {...resto} className={className} style={{ ...caja, background: '#fff' }} aria-hidden="true">
         <span style={{ color, fontWeight: 800, fontSize: Math.round(size * 0.34), letterSpacing: '-0.02em' }}>{iniciales(nombre)}</span>
       </span>
     )
   }
   return (
-    <span className={className} style={caja}>
+    <span {...resto} className={className} style={caja}>
       <img src={url} alt="" onError={() => setRoto(true)} draggable={false}
         style={propio
           ? { width: '100%', height: '100%', objectFit: 'cover' }

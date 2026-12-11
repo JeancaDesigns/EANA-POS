@@ -64,8 +64,11 @@ export default function Login() {
     }
 
     // Entrar a ESTE restaurante (membresía, sesión completa guardada en el equipo y animación de marca)
+    // la ola de color de la animación sale del botón "Entrar"
+    const b = document.querySelector('form button[type="submit"]')?.getBoundingClientRect()
+    const toque = b ? { x: b.x + b.width / 2, y: b.y + b.height / 2 } : null
     const { perfil, error: errorEntrada } = await entrarEnRestaurante(slug,
-      restaurantInfo && { nombre: restaurantInfo.name, logo: restaurantInfo.logo_url, fondo: restaurantInfo.logo_fondo, theme: restaurantInfo.theme })
+      restaurantInfo && { nombre: restaurantInfo.name, logo: restaurantInfo.logo_url, fondo: restaurantInfo.logo_fondo, theme: restaurantInfo.theme, toque })
     if (errorEntrada) {
       setError(errorEntrada)
       await supabase.auth.signOut()

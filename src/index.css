@@ -154,47 +154,32 @@ html, body {
 }
 
 /* ── Animación al entrar a un negocio (IntroNegocio) ───────────────────────────────
-   El logo vuela desde la tarjeta tocada (--dx, --dy, --s) al centro; el aro gira mientras carga y se cierra
-   al estar listo; luego todo se abre hacia la app. Solo transform/opacity (y el trazo del SVG). */
-.intro-negocio {
-  position: fixed; inset: 0; z-index: 200; display: flex; align-items: center; justify-content: center;
-  background: radial-gradient(circle at 50% 44%, color-mix(in srgb, var(--c) 38%, #0B0D12) 0%, #08090D 62%);
-  animation: in-fondo .35s ease-out both; cursor: default;
+   "Ola de color": la ola (clip-path circular, la mueve el JS) sale de donde se tocó; el logo rebota al centro y
+   los puntos esperan la carga. Al final la ola se recoge en el logo de la barra. Solo transform/opacity/clip-path. */
+.intro-negocio { position: fixed; inset: 0; z-index: 200; display: flex; align-items: center; justify-content: center; cursor: default; }
+.intro-negocio .in-ola {
+  position: absolute; inset: 0;
+  background: radial-gradient(circle at 50% 42%, color-mix(in srgb, var(--c) 90%, #fff) 0%, var(--c) 45%, color-mix(in srgb, var(--c) 55%, #000) 100%);
 }
-.intro-negocio .in-centro { display: flex; flex-direction: column; align-items: center; gap: 10px; margin-top: -12vh; }
-.intro-negocio .in-logo-wrap { position: relative; width: 200px; height: 200px; display: flex; align-items: center; justify-content: center; }
-.intro-negocio .in-logo {
-  width: 128px; height: 128px; border-radius: 27%; display: flex; align-items: center; justify-content: center;
-  overflow: hidden; box-shadow: 0 24px 60px rgb(0 0 0 / .45), 0 0 0 1px rgb(255 255 255 / .08);
-  animation: in-aparece .6s cubic-bezier(.2, .9, .25, 1.15) both;
-}
-.intro-negocio .in-logo.vuela { animation: in-vuela .62s cubic-bezier(.3, .9, .3, 1.08) both; }
-.intro-negocio .in-aro { position: absolute; inset: 0; width: 100%; height: 100%; transform: rotate(-90deg); }
-.intro-negocio .in-aro circle { fill: none; stroke-width: 3; }
-.intro-negocio .in-aro-fondo { stroke: rgb(255 255 255 / .08); opacity: 0; animation: in-sube .4s .45s ease-out forwards; }
-.intro-negocio .in-aro-trazo {
-  stroke: var(--c); stroke-linecap: round; stroke-dasharray: 578; stroke-dashoffset: 578; transform-origin: 100px 100px;
-  filter: drop-shadow(0 0 6px var(--c));
-  animation: in-traza .9s .45s cubic-bezier(.6, 0, .3, 1) forwards, in-gira 1.1s 1.35s linear infinite;
-}
-.intro-negocio .in-aro-trazo.lleno { animation: in-cierra .45s ease-out forwards; }
+.intro-negocio .in-centro { position: relative; display: flex; flex-direction: column; align-items: center; gap: 16px; margin-top: -12vh; }
+.intro-negocio .in-logo { border-radius: 27%; box-shadow: 0 22px 50px rgb(0 0 0 / .35); opacity: 0; will-change: transform; }
+.intro-negocio .in-textos { display: flex; flex-direction: column; align-items: center; gap: 12px; }
 .intro-negocio .in-nombre {
-  font-size: clamp(22px, 4vw, 30px); font-weight: 800; letter-spacing: -.02em; color: #F2F4F7; text-align: center; padding: 0 24px;
-  opacity: 0; animation: in-sube .5s .5s ease-out forwards;
+  font-size: clamp(22px, 4vw, 30px); font-weight: 800; letter-spacing: -.02em; color: #fff; text-align: center; padding: 0 24px;
+  opacity: 0; animation: in-sube .45s .52s ease-out forwards;
 }
-.intro-negocio .in-estado { font-size: 13px; font-weight: 600; color: #9AA3B2; opacity: 0; animation: in-sube .5s .7s ease-out forwards; }
-.intro-negocio.sale { animation: in-sale .5s cubic-bezier(.5, 0, .7, .4) forwards; }
-.intro-negocio.sale .in-logo-wrap { animation: in-crece .5s cubic-bezier(.5, 0, .7, .4) forwards; }
-.intro-negocio.quieto, .intro-negocio.quieto * { animation-duration: 1ms !important; animation-delay: 0s !important; animation-iteration-count: 1 !important; }
+.intro-negocio .in-puntos { display: flex; gap: 7px; height: 14px; align-items: center; opacity: 0; animation: in-sube .4s .65s ease-out forwards; }
+.intro-negocio .in-puntos i { width: 8px; height: 8px; border-radius: 9px; background: #fff; opacity: .4; animation: in-punto .7s ease-in-out infinite; }
+.intro-negocio .in-puntos i:nth-child(1) { animation-delay: .6s }
+.intro-negocio .in-puntos i:nth-child(2) { animation-delay: .72s }
+.intro-negocio .in-puntos i:nth-child(3) { animation-delay: .84s }
 @keyframes in-fondo { from { opacity: 0 } }
-@keyframes in-aparece { from { opacity: 0; transform: scale(.6) } }
-@keyframes in-vuela { from { transform: translate(var(--dx), var(--dy)) scale(var(--s)); border-radius: 14px } }
 @keyframes in-sube { from { opacity: 0; transform: translateY(8px) } to { opacity: 1; transform: none } }
-@keyframes in-traza { to { stroke-dashoffset: 430 } }
-@keyframes in-gira { from { transform: rotate(0) } to { transform: rotate(360deg) } }
-@keyframes in-cierra { from { stroke-dashoffset: 430 } to { stroke-dashoffset: 0 } }
-@keyframes in-sale { to { opacity: 0 } }
-@keyframes in-crece { to { transform: scale(1.25); opacity: 0 } }
+@keyframes in-punto { 0%, 100% { transform: none; opacity: .4 } 50% { transform: translateY(-6px); opacity: 1 } }
+@media (prefers-reduced-motion: reduce) {
+  .intro-negocio .in-logo { opacity: 1 }
+  .intro-negocio .in-nombre, .intro-negocio .in-puntos, .intro-negocio .in-puntos i { animation: none; opacity: 1 }
+}
 
 /* ── Carrusel de negocios y sedes (SelectorNegocio) ─────────────────────────────────
    Tarjetas oscuras con el color de cada marca como luz, logo en placa blanca. La del centro se ve completa

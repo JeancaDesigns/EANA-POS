@@ -75,9 +75,9 @@ export default function NavBar() {
       <div className="hidden lg:flex pt-5 pb-4">
         {(() => {
           const marca = logoUrl ? (
-            <LogoNegocio size={44} url={logoUrl} fondo={logoFondo} nombre={restaurantName || slug} />
+            <LogoNegocio data-logo-negocio size={44} url={logoUrl} fondo={logoFondo} nombre={restaurantName || slug} />
           ) : (
-            <div className="w-11 h-11 rounded-xl bg-[var(--brand)] text-white flex items-center justify-center text-sm font-extrabold">
+            <div data-logo-negocio className="w-11 h-11 rounded-xl bg-[var(--brand)] text-white flex items-center justify-center text-sm font-extrabold">
               {initials}
             </div>
           )

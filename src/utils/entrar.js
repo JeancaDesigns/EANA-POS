@@ -16,8 +16,8 @@ export function destinoPorRol(slug, roles) {
 }
 
 // Con la sesión ya iniciada, entra a un restaurante. Mientras carga se ve la animación con el logo del negocio
-// (IntroNegocio): `marca` = { nombre, logo, theme, desde } — `desde` es el rectángulo del logo que se tocó, para
-// que salga volando desde ahí. La base de datos revisa la membresía (o si es dev) y luego se carga la sesión
+// (IntroNegocio): `marca` = { nombre, logo, fondo, theme, toque } — `toque` es el punto que se tocó, de donde
+// sale la ola de color. La base de datos revisa la membresía (o si es dev) y luego se carga la sesión
 // completa. Devuelve { perfil } o { error }.
 export async function entrarEnRestaurante(slug, marca) {
   if (marca) useAuthStore.setState({ intro: { ...marca, listo: false } })

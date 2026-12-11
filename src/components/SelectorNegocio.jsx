@@ -86,7 +86,12 @@ function Tarjeta({ item, i, onElegir, actual }) {
   const sub = grupo ? `${item.sedes} sedes · ${item.marcas} marcas` : [item.address, textoRoles(item.roles)].filter(Boolean).join(' · ')
   return (
     <button type="button" className="tarjeta-negocio" style={{ '--c': color, '--i': i }}
-      onClick={e => onElegir(item, e.currentTarget.querySelector('.tn-logo')?.getBoundingClientRect())}>
+      onClick={e => {
+        // de dónde sale la ola de color: donde se tocó (o el botón, si fue con teclado)
+        const b = e.currentTarget.querySelector('.tn-boton')?.getBoundingClientRect()
+        const toque = e.clientX || e.clientY ? { x: e.clientX, y: e.clientY } : b ? { x: b.x + b.width / 2, y: b.y + b.height / 2 } : null
+        onElegir(item, toque)
+      }}>
       <div className="tn-luz">
         {chip && <span className="tn-chip">{chip}</span>}
         <LogoNegocio className="tn-logo" size={104} url={item.logo_url} fondo={item.logo_fondo} nombre={item.name} color={color} />
@@ -114,11 +119,10 @@ export default function SelectorNegocio({ modo = 'inicio', onClose, onSinNegocio
   const [error, setError] = useState('')
   const enCambio = modo === 'cambio'
 
-  const entrar = useCallback(async (item, rect) => {
+  const entrar = useCallback(async (item, toque) => {
     if (enCambio && item.slug === slugActual) { onClose?.(); return }
-    const desde = rect ? { x: rect.x, y: rect.y, w: rect.width, h: rect.height } : null
     setError('')
-    const promesa = entrarEnRestaurante(item.slug, { nombre: item.name, logo: item.logo_url, fondo: item.logo_fondo, theme: item.theme, desde })
+    const promesa = entrarEnRestaurante(item.slug, { nombre: item.name, logo: item.logo_url, fondo: item.logo_fondo, theme: item.theme, toque })
     onClose?.()
     const { perfil, error: e } = await promesa
     if (e) { setError(e); return }
@@ -157,7 +161,7 @@ export default function SelectorNegocio({ modo = 'inicio', onClose, onSinNegocio
     // eslint-disable-next-line react-hooks/exhaustive-deps -- se carga una vez al abrir
   }, [])
 
-  const elegir = (item, rect) => (item.tipo === 'grupo' ? abrirGrupo(item, false) : entrar(item, rect))
+  const elegir = (item, toque) => (item.tipo === 'grupo' ? abrirGrupo(item, false) : entrar(item, toque))
   const viendoSedes = !!grupo
   const lista = viendoSedes ? sedes : entradas
   const inicial = Math.max(0, (lista || []).findIndex(x => (enCambio ? x.slug === slugActual : false) || x.ultima))
