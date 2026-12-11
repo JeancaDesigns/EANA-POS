@@ -21,6 +21,7 @@ import Vender from './pages/taller/Vender'
 import InventarioTaller from './pages/taller/Inventario'
 import ResumenTaller from './pages/taller/Resumen'
 import RestaurantSelector from './pages/RestaurantSelector'
+import GrupoLogin from './pages/GrupoLogin'
 import NavBar from './components/NavBar'
 import StatusDrawer from './components/StatusDrawer'
 import DialogoHost from './components/Dialogo'
@@ -163,6 +164,7 @@ export default function App() {
 
   const isPublicRoute =
     location.pathname === '/' ||
+    location.pathname.startsWith('/g/') ||
     location.pathname.endsWith('/login') ||
     location.pathname.includes('/pedir') ||
     location.pathname.includes('/estado/') ||
@@ -203,6 +205,7 @@ export default function App() {
           <Route path="/dev/*" element={<DevConfig />} />
 
           <Route path="/" element={<RestaurantSelector />} />
+          <Route path="/g/:grupo" element={<GrupoLogin />} />
 
           <Route path="/:slug/login" element={
             <SlugGuard><Login /></SlugGuard>

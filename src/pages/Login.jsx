@@ -1,7 +1,7 @@
 import { FirmaJeanca } from '../components/MarcaJeanca'
 import { useState, useEffect } from 'react'
-import { supabase, fijarRestaurante } from '../supabaseClient'
-import { useAuthStore, signOutAndClear } from '../store/authStore'
+import { supabase } from '../supabaseClient'
+import { entrarEnRestaurante, destinoPorRol } from '../utils/entrar'
 import { useNavigate } from 'react-router-dom'
 import { useParams } from 'react-router-dom'
 
@@ -13,7 +13,6 @@ export default function Login() {
   const [visible, setVisible] = useState(false)
   const [restaurantInfo, setRestaurantInfo] = useState(null)
   const { slug } = useParams()
-  const init = useAuthStore((s) => s.init)
   const navigate = useNavigate()
 
   useEffect(() => {
@@ -63,44 +62,19 @@ export default function Login() {
       return
     }
 
-    // Entrar a ESTE restaurante: la base de datos revisa la membresía (o si es dev) y
-    // devuelve el perfil con el que va a trabajar aquí
-    const { data: profile, error: errorEntrada } = await supabase.rpc('elegir_restaurante', { p_slug: slug })
-    if (errorEntrada || !profile) {
-      const sinRed = !errorEntrada?.code && /fetch|network/i.test(errorEntrada?.message || '')
-      setError(sinRed ? 'Sin conexión: no se pudo verificar tu usuario. Intenta de nuevo.'
-        : errorEntrada?.code === '42501' ? errorEntrada.message : 'Perfil no encontrado')
+    // Entrar a ESTE restaurante (membresía, sesión completa guardada en el equipo y animación de marca)
+    const { perfil, error: errorEntrada } = await entrarEnRestaurante(slug)
+    if (errorEntrada) {
+      setError(errorEntrada)
       await supabase.auth.signOut()
       setLoading(false)
       return
     }
-    fijarRestaurante(profile.restaurant_id)
-
-    // Carga completa de la sesión (perfil, restaurante, datos del ticket) y la deja guardada
-    // en el equipo para poder recargar sin internet. Antes se cargaba a medias aquí y el
-    // ticket salía sin WhatsApp ni Instagram hasta recargar la página.
-    await init()
-    // Animación de marca encima de la app mientras la pantalla de destino carga sus datos
-    useAuthStore.setState({ intro: true })
 
     // Venía de un enlace que pedía sesión (p. ej. el QR de turnos): volver allí
     let volver = null
     try { volver = sessionStorage.getItem('volver-a'); sessionStorage.removeItem('volver-a') } catch { /* sin storage */ }
-    if (volver && volver.startsWith(`/${slug}/`) && profile.roles.length > 0) navigate(volver)
-    else if (useAuthStore.getState().modules?.includes('taller') && profile.roles.some(r => ['admin', 'dev', 'cajero'].includes(r))) navigate(`/${slug}/taller`)
-    else if (profile.roles.includes('cocina')) navigate(`/${slug}/cocina`)
-    else if (profile.roles.includes('cajero')) navigate(`/${slug}/caja`)
-    else if (profile.roles.includes('mesero')) navigate(`/${slug}/mesero`)
-    else if (profile.roles.includes('admin') && useAuthStore.getState().grupoId) navigate(`/${slug}/grupo`)
-    else if (profile.roles.includes('admin')) navigate(`/${slug}/admin`)
-    else if (profile.roles.includes('domiciliario')) navigate(`/${slug}/domiciliario`)
-    else if (profile.roles.includes('dev')) navigate(`/${slug}/admin`)
-    else {
-      // Sin ningún rol válido la pantalla se quedaba quieta, sin mensaje
-      setError('Este usuario no tiene un rol asignado. Pide a un administrador que te asigne uno.')
-      await signOutAndClear()
-    }
-
+    navigate(volver && volver.startsWith(`/${slug}/`) ? volver : destinoPorRol(slug, perfil.roles))
     setLoading(false)
   }
 

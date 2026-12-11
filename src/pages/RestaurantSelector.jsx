@@ -10,7 +10,8 @@ export default function RestaurantSelector() {
 
   useEffect(() => {
     async function fetch() {
-      const { data } = await supabase.rpc('restaurantes_publicos')
+      // Restaurantes sueltos y grupos (las sedes de un grupo se eligen después de iniciar sesión)
+      const { data } = await supabase.rpc('inicio_publico')
       setRestaurants(data || [])
       setLoading(false)
     }
@@ -36,7 +37,7 @@ export default function RestaurantSelector() {
             {restaurants.map(r => (
               <button
                 key={r.id}
-                onClick={() => navigate(`/${r.slug}/login`)}
+                onClick={() => navigate(r.tipo === 'grupo' ? `/g/${r.slug}` : `/${r.slug}/login`)}
                 className="
                   group h-24 px-5 rounded-2xl text-left
                   flex items-center gap-4
@@ -44,12 +45,14 @@ export default function RestaurantSelector() {
                   hover:border-[var(--brand)] transition-colors
                 "
               >
-                <div className="w-12 h-12 rounded-xl bg-zinc-100 border border-zinc-200 flex items-center justify-center text-sm font-extrabold text-zinc-700">
-                  {r.name.split(' ').map(w => w[0]).join('').slice(0, 2).toUpperCase()}
+                <div className="w-12 h-12 rounded-xl bg-zinc-100 border border-zinc-200 flex items-center justify-center text-sm font-extrabold text-zinc-700 overflow-hidden">
+                  {r.tipo === 'grupo' && r.logo_url
+                    ? <img src={r.logo_url} alt="" className="w-full h-full object-cover" />
+                    : r.name.split(' ').map(w => w[0]).join('').slice(0, 2).toUpperCase()}
                 </div>
                 <div className="flex-1 min-w-0">
                   <p className="font-bold text-zinc-900 text-base truncate">{r.name}</p>
-                  <p className="text-xs text-zinc-500 mt-0.5">Entrar como personal</p>
+                  <p className="text-xs text-zinc-500 mt-0.5">{r.tipo === 'grupo' ? `${r.sedes} sedes · Entrar como personal` : 'Entrar como personal'}</p>
                 </div>
                 <svg className="text-zinc-400 group-hover:text-zinc-700 transition-colors" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="m9 18 6-6-6-6" /></svg>
               </button>
