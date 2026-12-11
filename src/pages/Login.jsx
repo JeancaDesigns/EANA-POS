@@ -63,7 +63,8 @@ export default function Login() {
     }
 
     // Entrar a ESTE restaurante (membresía, sesión completa guardada en el equipo y animación de marca)
-    const { perfil, error: errorEntrada } = await entrarEnRestaurante(slug)
+    const { perfil, error: errorEntrada } = await entrarEnRestaurante(slug,
+      restaurantInfo && { nombre: restaurantInfo.name, logo: restaurantInfo.logo_url, theme: restaurantInfo.theme })
     if (errorEntrada) {
       setError(errorEntrada)
       await supabase.auth.signOut()

@@ -69,6 +69,10 @@ export function tonosMarca(hex) {
   }
 }
 
+// Color de relleno de un negocio (su marca o el morado de EANA), para tarjetas y la animación de entrada
+export const colorMarca = theme => tonosMarca(theme)?.['--brand'] || '#6D5DF0'
+export const iniciales = t => String(t || '?').split(/\s+/).map(w => w[0]).join('').slice(0, 2).toUpperCase()
+
 // Pone (o quita) el color de marca en toda la app
 export function aplicarMarca(theme) {
   const raiz = document.documentElement.style
