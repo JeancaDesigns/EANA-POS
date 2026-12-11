@@ -20,13 +20,14 @@ import EstadoPublico from './pages/taller/EstadoPublico'
 import Vender from './pages/taller/Vender'
 import InventarioTaller from './pages/taller/Inventario'
 import ResumenTaller from './pages/taller/Resumen'
-import RestaurantSelector from './pages/RestaurantSelector'
+import Inicio from './pages/Inicio'
 import NavBar from './components/NavBar'
 import StatusDrawer from './components/StatusDrawer'
 import DialogoHost from './components/Dialogo'
 import Asistente from './components/Asistente'
 import AvisoVersion from './components/AvisoVersion'
 import IntroEana from './components/IntroEana'
+import IntroNegocio from './components/IntroNegocio'
 import 'leaflet/dist/leaflet.css'
 import { useSyncQueue } from './hooks/useSyncQueue'
 import { useEstacionImpresion } from './hooks/useEstacionImpresion'
@@ -157,9 +158,11 @@ export default function App() {
   const location = useLocation()
   const navigate = useNavigate()
 
-  // Animación de EANA POS al abrir la app (no en el menú público de los clientes) y al iniciar sesión
+  // Animación de EANA POS al abrir la app (no en el menú público de los clientes). Al entrar a un negocio
+  // sale la del logo de ese negocio (IntroNegocio, con los datos en `intro`).
   const [abriendo, setAbriendo] = useState(() => !location.pathname.includes('/pedir'))
-  const finIntro = useCallback(() => { setAbriendo(false); useAuthStore.setState({ intro: false }) }, [])
+  const finAbrir = useCallback(() => setAbriendo(false), [])
+  const finIntro = useCallback(() => useAuthStore.setState({ intro: null }), [])
 
   const isPublicRoute =
     location.pathname === '/' ||
@@ -192,7 +195,8 @@ export default function App() {
     <>
       {!isPublicRoute && <StatusDrawer />}
       <DialogoHost />
-      {(intro || abriendo) && <IntroEana onFin={finIntro} />}
+      {abriendo && <IntroEana onFin={finAbrir} />}
+      {intro && <IntroNegocio datos={intro} onFin={finIntro} />}
       <div className={
         user && !isPublicRoute
           ? 'con-nav pb-[80px] lg:pb-0 lg:pl-[92px]'
@@ -202,7 +206,7 @@ export default function App() {
 
           <Route path="/dev/*" element={<DevConfig />} />
 
-          <Route path="/" element={<RestaurantSelector />} />
+          <Route path="/" element={<Inicio />} />
 
           <Route path="/:slug/login" element={
             <SlugGuard><Login /></SlugGuard>

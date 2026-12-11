@@ -57,7 +57,7 @@ export const useAuthStore = create((set) => ({
   loading: true,
 
   setUser: (user) => set({ user }),
-  clearUser: () => set({ user: null, slug: null, modules: [], theme: 'purple', logoUrl: null, restaurantName: '', contactoTicket: null, grupoId: null }),
+  clearUser: () => set({ user: null, slug: null, modules: [], theme: 'purple', logoUrl: null, logoFondo: null, restaurantName: '', contactoTicket: null, grupoId: null }),
   setSlug: (slug) => set({ slug }),
 
   init: async () => {
@@ -84,6 +84,7 @@ export const useAuthStore = create((set) => ({
       let modules = []
       let theme = 'purple'
       let logoUrl = null
+      let logoFondo = null
       let restaurantName = ''
       let contactoTicket = null
       let restaurantActive = true
@@ -92,7 +93,7 @@ export const useAuthStore = create((set) => ({
       if (userData?.restaurant_id) {
         const { data: restaurant, error: restaurantError } = await supabase
           .from('restaurants')
-          .select('slug, name, modules, theme, logo_url, logo_ticket_url, ticket_solo_logo, active, whatsapp, instagram, ticket_message, garantia_dias, grupo_id')
+          .select('slug, name, modules, theme, logo_url, logo_fondo, logo_ticket_url, ticket_solo_logo, active, whatsapp, instagram, ticket_message, garantia_dias, grupo_id')
           .eq('id', userData.restaurant_id)
           .maybeSingle()
         // Se cayó la conexión entre las dos consultas: usar lo guardado
@@ -107,6 +108,7 @@ export const useAuthStore = create((set) => ({
         modules = restaurant?.modules || []
         theme = restaurant?.theme || 'purple'
         logoUrl = restaurant?.logo_url || null
+        logoFondo = restaurant?.logo_fondo || null
         restaurantName = restaurant?.name || ''
         contactoTicket = {
           whatsapp: restaurant?.whatsapp || null,
@@ -128,11 +130,11 @@ export const useAuthStore = create((set) => ({
         return
       }
 
-      const estado = { user: userData, slug, modules, theme, logoUrl, restaurantName, contactoTicket, grupoId }
+      const estado = { user: userData, slug, modules, theme, logoUrl, logoFondo, restaurantName, contactoTicket, grupoId }
       guardarSesion(session.user.id, estado)
       set({ ...estado, loading: false })
     } else {
-      set({ user: null, slug: null, modules: [], theme: 'purple', logoUrl: null, restaurantName: '', contactoTicket: null, grupoId: null, loading: false })
+      set({ user: null, slug: null, modules: [], theme: 'purple', logoUrl: null, logoFondo: null, restaurantName: '', contactoTicket: null, grupoId: null, loading: false })
     }
   }
 }))

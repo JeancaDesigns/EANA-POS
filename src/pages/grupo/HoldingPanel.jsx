@@ -4,6 +4,7 @@ import { supabase } from '../../supabaseClient'
 import { useAuthStore, cambiarRestaurante } from '../../store/authStore'
 import { tonosMarca, esColor } from '../../utils/marca'
 import { Store, Bike, Receipt, Coins, ArrowRight, AlertTriangle, RefreshCw } from 'lucide-react'
+import LogoNegocio from '../../components/LogoNegocio'
 
 // Panel del grupo (holding): todas las sedes de todas las marcas en una sola pantalla.
 // Cada sede lleva su color; las cifras salen de grupo_resumen (solo sedes donde la cuenta es admin).
@@ -112,7 +113,7 @@ export default function HoldingPanel() {
       <div className="max-w-[1200px] mx-auto px-4 lg:px-7 pt-6 pb-28 flex flex-col gap-4">
         <header className="flex flex-wrap items-center gap-3">
           {d?.grupo?.logo_url && (
-            <img src={d.grupo.logo_url} alt="" className="w-11 h-11 rounded-xl object-contain bg-white p-1" onError={e => { e.currentTarget.style.display = 'none' }} />
+            <LogoNegocio size={44} url={d.grupo.logo_url} fondo={d.grupo.logo_fondo} nombre={d.grupo.nombre} />
           )}
           <div className="flex-1 min-w-0">
             <h1 className="text-2xl font-extrabold tracking-tight text-zinc-900 truncate">{d?.grupo?.nombre || 'Holding'}</h1>
@@ -177,7 +178,7 @@ export default function HoldingPanel() {
                   <div className="p-4 flex flex-col gap-3 flex-1">
                     <div className="flex items-center gap-3">
                       {s.logo_url
-                        ? <img src={s.logo_url} alt="" className="w-11 h-11 rounded-xl object-contain bg-white p-1 shrink-0" onError={e => { e.currentTarget.style.visibility = 'hidden' }} />
+                        ? <LogoNegocio size={44} url={s.logo_url} fondo={s.logo_fondo} nombre={s.nombre} />
                         : <span className="w-11 h-11 rounded-xl shrink-0" style={{ background: c }} />}
                       <div className="min-w-0 flex-1">
                         <p className="font-bold text-zinc-900 truncate">{s.nombre}</p>

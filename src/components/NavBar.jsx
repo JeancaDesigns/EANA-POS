@@ -7,6 +7,7 @@ import { confirmar } from '../utils/dialogo'
 import { useState } from 'react'
 import CambiarRestaurante from './CambiarRestaurante'
 import { useMisRestaurantes } from '../hooks/useMisRestaurantes'
+import LogoNegocio from './LogoNegocio'
 
 const NAV_ITEMS = {
   grupo: { path: 'grupo', label: 'Holding', icon: Building2 },
@@ -34,7 +35,7 @@ const ROLE_TABS = {
 }
 
 export default function NavBar() {
-  const { user, slug, modules, logoUrl, grupoId } = useAuthStore()
+  const { user, slug, modules, logoUrl, logoFondo, grupoId, restaurantName } = useAuthStore()
   const navigate = useNavigate()
   const location = useLocation()
   const misRestaurantes = useMisRestaurantes()
@@ -74,9 +75,9 @@ export default function NavBar() {
       <div className="hidden lg:flex pt-5 pb-4">
         {(() => {
           const marca = logoUrl ? (
-            <img src={logoUrl} alt="" onError={e => { e.currentTarget.style.visibility = 'hidden' }} className="w-11 h-11 rounded-xl object-contain bg-zinc-50 border border-zinc-200" />
+            <LogoNegocio data-logo-negocio size={44} url={logoUrl} fondo={logoFondo} nombre={restaurantName || slug} />
           ) : (
-            <div className="w-11 h-11 rounded-xl bg-[var(--brand)] text-white flex items-center justify-center text-sm font-extrabold">
+            <div data-logo-negocio className="w-11 h-11 rounded-xl bg-[var(--brand)] text-white flex items-center justify-center text-sm font-extrabold">
               {initials}
             </div>
           )

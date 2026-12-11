@@ -152,3 +152,72 @@ html, body {
 @media (max-width: 1023px) {
   .con-nav .min-h-screen { min-height: calc(100dvh - 80px); }
 }
+
+/* ── Animación al entrar a un negocio (IntroNegocio) ───────────────────────────────
+   "Ola de color": la ola (clip-path circular, la mueve el JS) sale de donde se tocó; el logo rebota al centro y
+   los puntos esperan la carga. Al final la ola se recoge en el logo de la barra. Solo transform/opacity/clip-path. */
+.intro-negocio { position: fixed; inset: 0; z-index: 200; display: flex; align-items: center; justify-content: center; cursor: default; }
+.intro-negocio .in-ola {
+  position: absolute; inset: 0;
+  background: radial-gradient(circle at 50% 42%, color-mix(in srgb, var(--c) 90%, #fff) 0%, var(--c) 45%, color-mix(in srgb, var(--c) 55%, #000) 100%);
+}
+.intro-negocio .in-centro { position: relative; display: flex; flex-direction: column; align-items: center; gap: 16px; margin-top: -12vh; }
+.intro-negocio .in-logo { border-radius: 27%; box-shadow: 0 22px 50px rgb(0 0 0 / .35); opacity: 0; will-change: transform; }
+.intro-negocio .in-textos { display: flex; flex-direction: column; align-items: center; gap: 12px; }
+.intro-negocio .in-nombre {
+  font-size: clamp(22px, 4vw, 30px); font-weight: 800; letter-spacing: -.02em; color: #fff; text-align: center; padding: 0 24px;
+  opacity: 0; animation: in-sube .45s .52s ease-out forwards;
+}
+.intro-negocio .in-puntos { display: flex; gap: 7px; height: 14px; align-items: center; opacity: 0; animation: in-sube .4s .65s ease-out forwards; }
+.intro-negocio .in-puntos i { width: 8px; height: 8px; border-radius: 9px; background: #fff; opacity: .4; animation: in-punto .7s ease-in-out infinite; }
+.intro-negocio .in-puntos i:nth-child(1) { animation-delay: .6s }
+.intro-negocio .in-puntos i:nth-child(2) { animation-delay: .72s }
+.intro-negocio .in-puntos i:nth-child(3) { animation-delay: .84s }
+@keyframes in-fondo { from { opacity: 0 } }
+@keyframes in-sube { from { opacity: 0; transform: translateY(8px) } to { opacity: 1; transform: none } }
+@keyframes in-punto { 0%, 100% { transform: none; opacity: .4 } 50% { transform: translateY(-6px); opacity: 1 } }
+@media (prefers-reduced-motion: reduce) {
+  .intro-negocio .in-logo { opacity: 1 }
+  .intro-negocio .in-nombre, .intro-negocio .in-puntos, .intro-negocio .in-puntos i { animation: none; opacity: 1 }
+}
+
+/* ── Carrusel de negocios y sedes (SelectorNegocio) ─────────────────────────────────
+   Tarjetas oscuras con el color de cada marca como luz, logo en placa blanca. La del centro se ve completa
+   y las de los lados un poco más chicas (--k lo pone el JS al deslizar). */
+.carrusel { display: flex; gap: 16px; overflow-x: auto; scroll-snap-type: x mandatory; scrollbar-width: none;
+  padding: 18px calc(50% - var(--ancho) / 2) 26px; --ancho: min(78vw, 290px); overscroll-behavior-x: contain; }
+.carrusel::-webkit-scrollbar { display: none; }
+.carrusel.pocas { justify-content: center; padding-left: 16px; padding-right: 16px; }
+.tarjeta-negocio {
+  --k: 1; flex: 0 0 var(--ancho); scroll-snap-align: center; position: relative; text-align: left;
+  border-radius: 28px; overflow: hidden; background: var(--surface); border: 1px solid var(--color-zinc-200);
+  display: flex; flex-direction: column; min-height: 380px;
+  transform: scale(calc(.9 + .1 * var(--k))); opacity: calc(.55 + .45 * var(--k));
+  transition: transform .25s ease-out, opacity .25s, box-shadow .25s, border-color .25s;
+  animation: tn-entra .5s cubic-bezier(.2, .9, .3, 1) backwards; animation-delay: calc(var(--i) * 60ms);
+}
+.tarjeta-negocio:focus-visible { outline: 2px solid var(--c); outline-offset: 3px; }
+@media (hover: hover) { .tarjeta-negocio:hover { border-color: color-mix(in srgb, var(--c) 60%, transparent); box-shadow: 0 18px 50px color-mix(in srgb, var(--c) 22%, transparent); } }
+.tarjeta-negocio:active { transform: scale(calc(.88 + .1 * var(--k))); }
+.tarjeta-negocio .tn-luz {
+  position: relative; height: 205px; display: flex; align-items: center; justify-content: center;
+  background: radial-gradient(circle at 50% 60%, color-mix(in srgb, var(--c) 70%, transparent) 0%, transparent 68%),
+              linear-gradient(180deg, color-mix(in srgb, var(--c) 32%, var(--surface)) 0%, var(--surface) 100%);
+}
+.tn-logo { box-shadow: 0 16px 40px rgb(0 0 0 / .4); }
+.tarjeta-negocio .tn-chip { position: absolute; top: 14px; left: 14px; font-size: 11.5px; font-weight: 700; color: #F2F4F7;
+  background: rgb(0 0 0 / .35); backdrop-filter: blur(6px); padding: 4px 10px; border-radius: 99px; }
+.tarjeta-negocio .tn-cuerpo { padding: 16px 20px 20px; display: flex; flex-direction: column; gap: 4px; flex: 1; }
+.tarjeta-negocio .tn-nombre { font-size: 21px; font-weight: 800; letter-spacing: -.02em; line-height: 1.15; color: var(--color-zinc-900); }
+.tarjeta-negocio .tn-sub { font-size: 13px; color: var(--color-zinc-500); line-height: 1.4; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.tarjeta-negocio .tn-minis { display: flex; gap: 6px; margin-top: 8px; }
+.tarjeta-negocio .tn-boton { margin-top: auto; height: 46px; border-radius: 14px; background: var(--c); color: #fff; font-weight: 800; font-size: 15px;
+  display: flex; align-items: center; justify-content: center; gap: 6px; }
+@keyframes tn-entra { from { opacity: 0; transform: translateY(24px) scale(.92) } }
+.puntos { display: flex; justify-content: center; gap: 6px; }
+.puntos button { width: 7px; height: 7px; border-radius: 9px; background: var(--color-zinc-300, #3a404d); transition: width .25s, background .25s; }
+.puntos button.on { width: 22px; background: var(--color-zinc-900); }
+@media (prefers-reduced-motion: reduce) { .tarjeta-negocio { animation: none; transition: none; } }
+@media (min-width: 1024px) {
+  .carrusel:not(.pocas) { mask-image: linear-gradient(90deg, transparent 0, #000 14%, #000 86%, transparent 100%); }
+}
