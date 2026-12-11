@@ -11,6 +11,7 @@ import { useCartPersistence } from '../../hooks/useCartPersistence'
 import { avisar } from '../../utils/dialogo'
 import { buildWhatsappLink, getEstimatedTime } from '../../utils/whatsapp'
 import { montosSugeridos } from '../../utils/billetes.js'
+import LogoNegocio from '../../components/LogoNegocio'
 
 // ── Utilidades ──────────────────────────────────────────────────────────────────
 const money = n => `$${Math.round(Number(n || 0)).toLocaleString('es-CO')}`
@@ -894,11 +895,7 @@ export default function PedidoPublico() {
       <header className="shrink-0 bg-surface border-b border-zinc-200">
         <div className="max-w-5xl mx-auto px-4 pt-4 pb-3 flex flex-col gap-3">
           <div className="flex items-center gap-3">
-            <div className="w-14 h-14 rounded-2xl shrink-0 flex items-center justify-center overflow-hidden bg-zinc-50 border border-zinc-200">
-              {restaurant?.logo_url
-                ? <img src={restaurant.logo_url} alt="" onError={e => { e.currentTarget.style.visibility = 'hidden' }} className="w-full h-full object-contain p-1" />
-                : <span className="text-lg font-extrabold text-[var(--brand-text)]">{(restaurant?.name || '?').slice(0, 2).toUpperCase()}</span>}
-            </div>
+            <LogoNegocio size={56} url={restaurant?.logo_url} fondo={restaurant?.logo_fondo} nombre={restaurant?.name} />
             <div className="min-w-0 flex-1">
               <h1 className="text-xl font-extrabold text-zinc-900 tracking-tight truncate">{restaurant?.name || 'Pedidos'}</h1>
               <div className="flex flex-wrap gap-1.5 mt-1">

@@ -4,6 +4,7 @@ import { supabase } from '../supabaseClient'
 import { entrarEnRestaurante, destinoPorRol } from '../utils/entrar'
 import { useNavigate } from 'react-router-dom'
 import { useParams } from 'react-router-dom'
+import LogoNegocio from '../components/LogoNegocio'
 
 export default function Login() {
   const [email, setEmail] = useState('')
@@ -64,7 +65,7 @@ export default function Login() {
 
     // Entrar a ESTE restaurante (membresía, sesión completa guardada en el equipo y animación de marca)
     const { perfil, error: errorEntrada } = await entrarEnRestaurante(slug,
-      restaurantInfo && { nombre: restaurantInfo.name, logo: restaurantInfo.logo_url, theme: restaurantInfo.theme })
+      restaurantInfo && { nombre: restaurantInfo.name, logo: restaurantInfo.logo_url, fondo: restaurantInfo.logo_fondo, theme: restaurantInfo.theme })
     if (errorEntrada) {
       setError(errorEntrada)
       await supabase.auth.signOut()
@@ -98,7 +99,9 @@ export default function Login() {
 
           {/* Marca del restaurante */}
           <div className="flex flex-col items-center gap-4 text-center">
-            {restaurantInfo?.logo_url ? (
+            {restaurantInfo?.logo_url && restaurantInfo.logo_fondo ? (
+              <LogoNegocio size={80} url={restaurantInfo.logo_url} fondo={restaurantInfo.logo_fondo} nombre={restaurantInfo.name} />
+            ) : restaurantInfo?.logo_url ? (
               <img
                 src={restaurantInfo.logo_url}
                 alt=""

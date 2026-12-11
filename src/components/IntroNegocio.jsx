@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
-import { colorMarca, iniciales } from '../utils/marca'
+import { colorMarca } from '../utils/marca'
+import LogoNegocio from './LogoNegocio'
 
 // Animación al entrar a un negocio (reemplaza la de EANA POS después de iniciar sesión): el logo del negocio
 // sale volando desde la tarjeta que se tocó hasta el centro, un aro con su color lo rodea y gira mientras la
@@ -7,12 +8,11 @@ import { colorMarca, iniciales } from '../utils/marca'
 const MINIMO = 1700
 
 export default function IntroNegocio({ datos, onFin }) {
-  const { nombre, logo, theme, desde, listo } = datos
+  const { nombre, logo, fondo, theme, desde, listo } = datos
   const color = colorMarca(theme)
   const caja = useRef(null)
   const [inicio] = useState(() => Date.now())
   const [saliendo, setSaliendo] = useState(false)
-  const [roto, setRoto] = useState(false)
   const quieto = typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
 
   // Punto de partida: el logo de la tarjeta (FLIP); sin él, aparece desde el centro
@@ -56,9 +56,7 @@ export default function IntroNegocio({ datos, onFin }) {
             <circle cx="100" cy="100" r="92" className={`in-aro-trazo ${listo ? 'lleno' : ''}`} />
           </svg>
           <div ref={caja} className={`in-logo ${desde ? 'vuela' : ''}`} style={salida || undefined}>
-            {logo && !roto
-              ? <img src={logo} alt="" onError={() => setRoto(true)} />
-              : <span style={{ color }}>{iniciales(nombre)}</span>}
+            <LogoNegocio size={128} url={logo} fondo={fondo} nombre={nombre} color={color} />
           </div>
         </div>
         <p className="in-nombre">{nombre}</p>

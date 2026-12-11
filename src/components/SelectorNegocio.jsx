@@ -4,19 +4,11 @@ import { ArrowLeft, ChevronLeft, ChevronRight } from 'lucide-react'
 import { supabase } from '../supabaseClient'
 import { useAuthStore } from '../store/authStore'
 import { entrarEnRestaurante, destinoPorRol } from '../utils/entrar'
-import { colorMarca, iniciales } from '../utils/marca'
+import { colorMarca } from '../utils/marca'
+import LogoNegocio from './LogoNegocio'
 
 const ROLES = { admin: 'Administración', cajero: 'Caja', mesero: 'Mesero', cocina: 'Cocina', domiciliario: 'Domicilios', dev: 'Soporte' }
 const textoRoles = r => (r || []).map(x => ROLES[x] || x).join(' · ')
-
-function Logo({ url, nombre, color, clase = 'tn-logo' }) {
-  const [roto, setRoto] = useState(false)
-  return (
-    <span className={clase}>
-      {url && !roto ? <img src={url} alt="" onError={() => setRoto(true)} /> : <span style={{ color }}>{iniciales(nombre)}</span>}
-    </span>
-  )
-}
 
 // Tarjetas que se deslizan, una al centro. La del centro queda completa y las de los lados más chicas (--k).
 // En PC: flechas y teclado (← →). Empieza en la última que se usó.
@@ -97,13 +89,13 @@ function Tarjeta({ item, i, onElegir, actual }) {
       onClick={e => onElegir(item, e.currentTarget.querySelector('.tn-logo')?.getBoundingClientRect())}>
       <div className="tn-luz">
         {chip && <span className="tn-chip">{chip}</span>}
-        <Logo url={item.logo_url} nombre={item.name} color={color} />
+        <LogoNegocio className="tn-logo" size={104} url={item.logo_url} fondo={item.logo_fondo} nombre={item.name} color={color} />
       </div>
       <div className="tn-cuerpo">
         <p className="tn-nombre">{item.name}</p>
         {sub && <p className="tn-sub">{sub}</p>}
         {grupo && item.logos?.length > 0 && (
-          <div className="tn-minis" aria-hidden="true">{item.logos.map(l => <span key={l}><img src={l} alt="" /></span>)}</div>
+          <div className="tn-minis" aria-hidden="true">{item.logos.map(l => <LogoNegocio key={l.url} size={30} url={l.url} fondo={l.fondo} />)}</div>
         )}
         <span className="tn-boton">{grupo ? 'Ver sedes' : actual ? 'Seguir aquí' : 'Entrar'}<ChevronRight size={17} /></span>
       </div>
@@ -126,7 +118,7 @@ export default function SelectorNegocio({ modo = 'inicio', onClose, onSinNegocio
     if (enCambio && item.slug === slugActual) { onClose?.(); return }
     const desde = rect ? { x: rect.x, y: rect.y, w: rect.width, h: rect.height } : null
     setError('')
-    const promesa = entrarEnRestaurante(item.slug, { nombre: item.name, logo: item.logo_url, theme: item.theme, desde })
+    const promesa = entrarEnRestaurante(item.slug, { nombre: item.name, logo: item.logo_url, fondo: item.logo_fondo, theme: item.theme, desde })
     onClose?.()
     const { perfil, error: e } = await promesa
     if (e) { setError(e); return }
@@ -177,7 +169,7 @@ export default function SelectorNegocio({ modo = 'inicio', onClose, onSinNegocio
         <div className="flex flex-col items-center gap-3 text-center px-4" key={grupo.slug} style={{ animation: 'in-sube .45s ease-out both' }}>
           <div className="relative">
             <span className="absolute -inset-6 rounded-full blur-2xl opacity-60" style={{ background: color }} aria-hidden="true" />
-            <Logo url={grupo.logo_url} nombre={grupo.name} color={color} clase="tn-logo relative !w-20 !h-20 !rounded-[22px]" />
+            <LogoNegocio className="tn-logo" size={80} url={grupo.logo_url} fondo={grupo.logo_fondo} nombre={grupo.name} color={color} />
           </div>
           <div>
             <h1 className="text-[28px] sm:text-[34px] font-extrabold tracking-tight text-zinc-900 leading-tight">{grupo.name}</h1>

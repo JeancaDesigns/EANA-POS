@@ -37,8 +37,8 @@ export async function entrarEnRestaurante(slug, marca) {
     await signOutAndClear()
     return { error: 'Este usuario no tiene un rol asignado. Pide a un administrador que te asigne uno.' }
   }
-  const { intro, restaurantName, logoUrl, theme } = useAuthStore.getState()
+  const { intro, restaurantName, logoUrl, logoFondo, theme } = useAuthStore.getState()
   // Sin datos de marca (p. ej. desde /<negocio>/login sin logo cargado): los del restaurante ya cargado
-  useAuthStore.setState({ intro: { nombre: restaurantName, logo: logoUrl, theme, ...(intro || {}), listo: true } })
+  useAuthStore.setState({ intro: { nombre: restaurantName, logo: logoUrl, fondo: logoFondo, theme, ...(intro || {}), listo: true } })
   return { perfil }
 }
