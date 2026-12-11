@@ -6,12 +6,16 @@ import LogoNegocio from './LogoNegocio'
 // la marca que cubre la pantalla, el logo rebota al centro y tres puntos esperan mientras carga la sesión. Al
 // estar lista, la ola se recoge dentro del logo de la barra lateral (data-logo-negocio) y el logo grande aterriza
 // ahí; en el celular (sin logo en la barra) la ola se recoge en el propio logo. Tocarla la salta (si ya cargó).
-// Respeta "reducir movimiento" (solo aparece y se va).
-const MINIMO = 1700
+// Todo es transform/opacity (lo mueve la tarjeta gráfica, así no se traba mientras la app carga debajo) y el
+// final va con temporizador, no con .finished, para los WebView viejos (Sunmi T2). Respeta "reducir movimiento".
+const MINIMO = 1200
+const OLA = 100 // radio del círculo de la ola en px; se agranda con transform
 const LOGO = 128
 const fin = { fill: 'forwards' }
 
 const radio = (x, y) => Math.hypot(Math.max(x, innerWidth - x), Math.max(y, innerHeight - y)) + 4
+
+const ponerOla = (el, x, y) => { el.style.left = `${x - OLA}px`; el.style.top = `${y - OLA}px` }
 
 // El logo del negocio en la barra, si está a la vista
 function destino() {
@@ -26,6 +30,7 @@ export default function IntroNegocio({ datos, onFin }) {
   const ola = useRef(null)
   const caja = useRef(null)
   const textos = useRef(null)
+  const luz = useRef(null)
   const [inicio] = useState(() => Date.now())
   const [saliendo, setSaliendo] = useState(false)
   const quieto = typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
@@ -39,12 +44,13 @@ export default function IntroNegocio({ datos, onFin }) {
       return
     }
     const { x, y } = origen
-    ola.current.animate(
-      [{ clipPath: `circle(0px at ${x}px ${y}px)` }, { clipPath: `circle(${radio(x, y)}px at ${x}px ${y}px)` }],
-      { duration: 620, easing: 'cubic-bezier(.5, 0, .3, 1)', ...fin })
+    ponerOla(ola.current, x, y)
+    ola.current.animate([{ transform: 'scale(0)' }, { transform: `scale(${radio(x, y) / OLA})` }],
+      { duration: 500, easing: 'cubic-bezier(.5, 0, .3, 1)', ...fin })
+    luz.current.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 400, delay: 250, ...fin })
     caja.current.animate(
       [{ opacity: 0, transform: 'scale(.3)' }, { opacity: 1, transform: 'scale(1.1)', offset: 0.6 }, { opacity: 1, transform: 'scale(1)' }],
-      { duration: 620, delay: 330, easing: 'cubic-bezier(.3, .7, .4, 1)', fill: 'both' })
+      { duration: 520, delay: 220, easing: 'cubic-bezier(.3, .7, .4, 1)', fill: 'both' })
   }, [quieto, origen])
 
   // Cierra cuando pasó el mínimo y la sesión ya cargó (máximo 10 s por si algo se queda colgado)
@@ -63,10 +69,12 @@ export default function IntroNegocio({ datos, onFin }) {
     let oculto = null
     const terminar = () => { if (oculto) oculto.style.visibility = ''; if (vivo) onFin() }
     if (quieto) {
-      raiz.current.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 150, ...fin }).finished.then(terminar, terminar)
-      return () => { vivo = false }
+      raiz.current.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 150, ...fin })
+      const t = setTimeout(terminar, 170)
+      return () => { vivo = false; clearTimeout(t) }
     }
     // un cuadro de espera para que la app (y su barra) ya estén dibujadas debajo
+    let t
     const id = requestAnimationFrame(() => {
       const yo = caja.current.getBoundingClientRect()
       const meta = destino()
@@ -81,14 +89,16 @@ export default function IntroNegocio({ datos, onFin }) {
       } else {
         vuelo = [{ transform: 'none', opacity: 1 }, { transform: 'scale(.4)', opacity: 0 }]
       }
-      textos.current.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 200, ...fin })
-      ola.current.animate(
-        [{ clipPath: `circle(${radio(fx, fy)}px at ${fx}px ${fy}px)` }, { clipPath: `circle(0px at ${fx}px ${fy}px)` }],
-        { duration: 560, easing: 'cubic-bezier(.6, 0, .2, 1)', ...fin })
-      caja.current.animate(vuelo, { duration: 560, easing: 'cubic-bezier(.6, 0, .2, 1)', ...fin })
-        .finished.then(terminar, terminar)
+      textos.current.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 180, ...fin })
+      luz.current.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 250, ...fin })
+      // la ola cubre toda la pantalla: se pasa su centro al destino sin que se note y desde ahí se recoge
+      ponerOla(ola.current, fx, fy)
+      ola.current.animate([{ transform: `scale(${radio(fx, fy) / OLA})` }, { transform: 'scale(0)' }],
+        { duration: 480, easing: 'cubic-bezier(.6, 0, .2, 1)', ...fin })
+      caja.current.animate(vuelo, { duration: 480, easing: 'cubic-bezier(.6, 0, .2, 1)', ...fin })
+      t = setTimeout(terminar, 500)
     })
-    return () => { vivo = false; cancelAnimationFrame(id) }
+    return () => { vivo = false; cancelAnimationFrame(id); clearTimeout(t) }
   }, [saliendo, onFin, quieto])
 
   return (
@@ -100,7 +110,8 @@ export default function IntroNegocio({ datos, onFin }) {
       role="status"
       aria-label={`Entrando a ${nombre || 'tu negocio'}`}
     >
-      <div ref={ola} className="in-ola" style={quieto ? undefined : { clipPath: `circle(0px at ${origen.x}px ${origen.y}px)` }} />
+      <div ref={ola} className="in-ola" style={quieto ? { transform: 'none', inset: 0, width: 'auto', height: 'auto', borderRadius: 0 } : undefined} />
+      <div ref={luz} className="in-luz" style={quieto ? { opacity: 1 } : undefined} />
       <div className="in-centro">
         <div ref={caja} className="in-logo">
           <LogoNegocio size={LOGO} url={logo} fondo={fondo} nombre={nombre} color={color} />
