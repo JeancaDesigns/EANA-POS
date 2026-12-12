@@ -11,6 +11,7 @@ import Gastos from './pantallas/Gastos.jsx'
 import Nomina from './pantallas/Nomina.jsx'
 import Deudas from './pantallas/Deudas.jsx'
 import Ajustes from './pantallas/Ajustes.jsx'
+import Ayuda from './Ayuda.jsx'
 
 const SECCIONES = [
   { id: 'resumen', txt: 'Resumen', corto: 'Resumen', icono: 'resumen' },
@@ -138,6 +139,9 @@ function Raiz() {
         {seccion === 'deudas' && <Deudas {...props} />}
         {seccion === 'ajustes' && <Ajustes {...props} onSalir={salir} onPerfil={() => setIntento(i => i + 1)} />}
       </main>
+
+      <Ayuda perfil={{ nombre: yo.nombre, rol: ROLES[yo.rol] }} restaurante={local}
+        pantalla={SECCIONES.find(s => s.id === seccion)?.txt} />
 
       <nav className="pestanas" aria-label="Secciones">
         {SECCIONES.map(s => (

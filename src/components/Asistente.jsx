@@ -1,8 +1,12 @@
 import { useCallback, useEffect, useState } from 'react'
 import { useLocation } from 'react-router-dom'
 import { HelpCircle } from 'lucide-react'
+import ChatSoporte from './ChatSoporte'
+import { useAuthStore } from '../store/authStore'
+import { equipo, erroresRecientes } from '../utils/soporte'
 
-// Asistente: recorrido guiado de la pantalla en la que se está. Oscurece todo menos el elemento
+// Asistente: el botón abre el chat de ayuda (ChatSoporte: bot con el manual y, si hace falta, Jeanca).
+// Desde el chat, "Muéstrame esta pantalla" hace el recorrido guiado. Oscurece todo menos el elemento
 // que explica, con su texto y los botones Anterior / Siguiente / Omitir.
 // Los pasos ubican cada cosa por lo que ya tiene en pantalla (nombre accesible, texto del botón),
 // así no hay que marcar el código de cada pantalla. Un paso cuyo elemento no está (por rol, módulo
@@ -122,14 +126,43 @@ export default function Asistente() {
   const location = useLocation()
   const [activo, setActivo] = useState(null) // { recorrido, pasos, i }
   const [caja, setCaja] = useState(null)
+  const [chat, setChat] = useState(false)
+  const [nuevo, setNuevo] = useState(false) // Jeanca respondió y no se ha visto
+  const { user, slug, restaurantName } = useAuthStore()
 
-  const empezar = useCallback(() => {
+  // Solo los pasos que se pueden mostrar ahora (el elemento está en pantalla, o no tiene)
+  const recorridoDisponible = () => {
     const r = recorridoActual(location.pathname)
-    if (!r) return
-    // Solo los pasos que se pueden mostrar ahora (el elemento está en pantalla, o no tiene)
-    const pasos = r.pasos.filter(p => !p.objetivo || buscar(p.objetivo))
-    if (pasos.length) setActivo({ recorrido: r, pasos, i: 0 })
-  }, [location.pathname])
+    const pasos = r ? r.pasos.filter(p => !p.objetivo || buscar(p.objetivo)) : []
+    return pasos.length ? { recorrido: r, pasos, i: 0 } : null
+  }
+  const [hayRecorrido, setHayRecorrido] = useState(false)
+
+  const abrirChat = () => { setHayRecorrido(!!recorridoDisponible()); setChat(true); setNuevo(false) }
+  const empezar = () => {
+    const r = recorridoDisponible()
+    setChat(false)
+    if (r) setActivo(r)
+  }
+  const onNuevo = useCallback(n => setNuevo(n), [])
+
+  // Lo que va con cada mensaje: dónde está y qué falló hace poco (para que Jeanca entienda el caso)
+  const contexto = () => {
+    const r = recorridoActual(location.pathname)
+    return {
+      restaurante: slug || undefined,
+      restaurante_nombre: restaurantName || undefined,
+      nombre: user?.name || undefined,
+      contexto: {
+        pantalla: r?.titulo || location.pathname.split('/').filter(Boolean).slice(1).join(' › ') || 'Inicio',
+        rol: user?.roles?.join(', '),
+        version: `${__APP_VERSION__.commit} · ${__APP_VERSION__.fecha}`,
+        equipo: equipo(),
+        errores: erroresRecientes(),
+      },
+    }
+  }
+  const nombre = (user?.name || '').split(' ')[0]
 
   const paso = activo?.pasos[activo.i]
 
@@ -186,14 +219,20 @@ export default function Asistente() {
       <button
         type="button"
         data-asistente
-        onClick={empezar}
-        aria-label="Asistente: cómo usar esta pantalla"
+        onClick={() => (chat ? setChat(false) : abrirChat())}
+        aria-label={nuevo ? 'Asistente: Jeanca te respondió' : 'Asistente: ayuda'}
+        aria-expanded={chat}
         title="Asistente"
         className="fixed z-[80] right-3 bottom-[92px] lg:bottom-4 h-10 pl-2.5 pr-3 rounded-full bg-zinc-900/85 text-white text-sm font-bold shadow-pop flex items-center gap-1.5 hover:bg-zinc-900 backdrop-blur"
       >
         <HelpCircle size={18} aria-hidden="true" />
         <span className="hidden sm:inline">Asistente</span>
+        {nuevo && <span className="absolute -top-0.5 -right-0.5 h-3 w-3 rounded-full bg-[#ff7a59] ring-2 ring-white" aria-hidden="true" />}
       </button>
+
+      <ChatSoporte abierto={chat} onCerrar={() => setChat(false)} contexto={contexto} onNuevo={onNuevo}
+        onRecorrido={hayRecorrido ? empezar : null}
+        saludo={`Hola${nombre ? `, ${nombre}` : ''}. ¿En qué te ayudo? Pregúntame cómo hacer algo en el POS o cuéntame qué está fallando.`} />
 
       {activo && (
         <div data-asistente className="fixed inset-0 z-[300]" role="dialog" aria-modal="true" aria-label={`Asistente: ${activo.recorrido.titulo}`}>
