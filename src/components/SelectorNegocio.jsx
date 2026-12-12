@@ -93,14 +93,18 @@ function Tarjeta({ item, i, onElegir, actual }) {
   const grupo = item.tipo === 'grupo'
   const chip = actual ? 'Estás aquí' : item.ultima ? 'Última vez' : null
   const sub = grupo ? `${item.sedes} sedes · ${item.marcas} marcas` : [item.address, textoRoles(item.roles)].filter(Boolean).join(' · ')
+  // de dónde sale la ola de color: donde se tocó (o el botón, si fue con teclado)
+  const elegir = (e, conTeclado) => {
+    const b = e.currentTarget.querySelector('.tn-boton')?.getBoundingClientRect()
+    const toque = !conTeclado && (e.clientX || e.clientY) ? { x: e.clientX, y: e.clientY } : b ? { x: b.x + b.width / 2, y: b.y + b.height / 2 } : null
+    onElegir(item, toque)
+  }
+  // Es un div con rol de botón y no un <button>: el WebView viejo de la Sunmi T2 (Android 7) no deja que lo de adentro
+  // de un <button> ocupe todo el ancho, y la franja de color y el logo se encogían a la izquierda.
   return (
-    <button type="button" className="tarjeta-negocio" style={{ '--c': color, '--i': i }}
-      onClick={e => {
-        // de dónde sale la ola de color: donde se tocó (o el botón, si fue con teclado)
-        const b = e.currentTarget.querySelector('.tn-boton')?.getBoundingClientRect()
-        const toque = e.clientX || e.clientY ? { x: e.clientX, y: e.clientY } : b ? { x: b.x + b.width / 2, y: b.y + b.height / 2 } : null
-        onElegir(item, toque)
-      }}>
+    <div role="button" tabIndex={0} className="tarjeta-negocio" style={{ '--c': color, '--i': i }}
+      onClick={e => elegir(e, false)}
+      onKeyDown={e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); elegir(e, true) } }}>
       <div className="tn-luz">
         {chip && <span className="tn-chip">{chip}</span>}
         <LogoNegocio className="tn-logo" size={104} url={item.logo_url} fondo={item.logo_fondo} nombre={item.name} color={color} />
@@ -113,7 +117,7 @@ function Tarjeta({ item, i, onElegir, actual }) {
         )}
         <span className="tn-boton">{grupo ? 'Ver sedes' : actual ? 'Seguir aquí' : 'Entrar'}<ChevronRight size={17} /></span>
       </div>
-    </button>
+    </div>
   )
 }
 
