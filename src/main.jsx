@@ -5,6 +5,10 @@ import { registerSW } from 'virtual:pwa-register'
 import './index.css'
 import App from './App.jsx'
 import { esperarMovimiento } from './marca/eana-entrada.js'
+import { escucharErrores } from './utils/soporte'
+
+// Los últimos errores van como contexto si alguien escribe a soporte (botón Asistente)
+escucharErrores()
 
 // Versión nueva descargada: no se aplica sola. AvisoVersion la muestra y window.actualizarPOS la aplica.
 const actualizar = registerSW({
